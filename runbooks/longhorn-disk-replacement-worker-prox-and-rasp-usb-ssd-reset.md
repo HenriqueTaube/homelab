@@ -2,6 +2,8 @@
 
 > Follow-up to [Proxmox host freeze during VM backup](./proxmox-vzdump-backup-freeze-failing-disk.md), which found the bad sector on this same Samsung `ST500LM012` (serial `S2ZAJ5BD908373`) and left "replace it" as a to-do. This runbook is that replacement, plus a second failure that hit during it.
 
+> **2026-12-03:** the worker-rasp USB SSD hung again, this time with UAS resets in the kernel log. See [worker-rasp USB SSD hung again](./longhorn-worker-rasp-usb-ssd-uas-reset-power-cycle.md).
+
 ## What happened
 
 The Samsung HDD passed through to the Talos worker VM (`worker-prox`, VM 108) as the Longhorn disk was failing. Scheduling was disabled on it in Longhorn, and its replicas were marked `failed` (~22:00–22:05 UTC). The plan was to swap it for a Seagate `ST500VT003` (serial `ZN909T0C`) and let Longhorn rebuild on the new disk.
