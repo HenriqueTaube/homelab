@@ -10,9 +10,11 @@ The kernel on `worker-prox` had given the Longhorn iSCSI device for the PVC a **
 
 Setting the device's readahead to 128 KB and restarting bitcoind brought it to **1 block every 1–10 s**. Made permanent with a **udev rule in the Talos machine config** of `worker-prox`, matching only Longhorn devices.
 
+The rule file was written on 2026-12-07 but **never actually got into the node's machine config**. On 2026-12-08 the pod was recreated, the volume re-attached with 8192 again, and the IBD slowed down again — and a restart with the short grace period threw away all progress since 12-07. Applying the patch for real needs a **node reboot** on Talos 1.12.6. After `btc stop`, patch and reboot, the devices came up at 128 and the IBD was fast again (see [Update — 2026-12-08](#update--2026-12-08-relapse--the-patch-was-never-on-the-node)).
+
 **Root cause:** `read_ahead_kb=8192` on the Longhorn iSCSI block device (set by the node's kernel, not by bitcoind or Longhorn config), amplifying LevelDB's random mmap reads. Why it only hurt from ~811k on is a **hypothesis** (see [Diagnosis 5](#5-why-it-was-fine-until-811k--hypothesis)).
 
-**Status: solved.** Readahead 128, udev rule applied (confirmed by me, file content not re-checked against the repo). Still to confirm: the rule applies on a real volume re-attach, and peers came back (see [Follow-ups](#follow-ups)).
+**Status: solved on 2026-12-08**, after applying the udev patch on `worker-prox` and rebooting the node; validated on a real reboot (devices come up at 128). Still open: whether the patch survives the next config regeneration (talhelper), peers coming back, and `terminationGracePeriodSeconds` (see [Follow-ups](#follow-ups)).
 
 ## Environment
 
@@ -64,7 +66,11 @@ Blocks were downloaded up to 811479, chainstate only at 811176. `initload` had ~
 | 12-07 ~13:2x | `/proc/1/io`: ~1.9 MB requested vs ~10.4 GB read from disk. `sde` `read_ahead_kb` = 8192 |
 | 12-07 ~13:4x | Readahead set live to 128. No effect (files already open) |
 | 12-07 13:59 | Pod restarted with 128 → 1 block every 1–10 s |
-| 12-07 later | udev rule applied in Talos machine config |
+| 12-07 later | udev patch file created, but **not applied** to the node |
+| 12-08 ~12:0x | IBD slow again (~811,3xx). Pod recreated, volume re-attached with 8192 |
+| 12-08 12:32 | Another restart: back to 811200 — all progress since 12-07 lost (30 s shutdown doesn't flush `dbcache`) |
+| 12-08 | `sde` and `sdd` at 8192; machine config has no `udev`. Dry-run: patch needs a reboot |
+| 12-08 | `btc stop` + patch applied + `worker-prox` reboot → devices at 128, IBD fast again |
 
 ## Diagnosis
 
@@ -154,7 +160,7 @@ Restarted the pod with the device already at 128 (pod `bitcoin-core-57dbc65645-f
 
 To revert the test: `echo 8192 > /sys/block/sde/queue/read_ahead_kb` through the same `kubectl debug`.
 
-### 2. Permanent — udev rule in the Talos machine config (applied)
+### 2. Permanent — udev rule in the Talos machine config (applied 2026-12-08, needs a reboot)
 
 The live value **doesn't survive**: on any re-attach (pod moves, Longhorn detach/attach, reboot) the kernel creates a new device — sometimes under another name, `sdf`… — back at 8192. So the fix goes in the **Talos machine config**, not in the bitcoin or Longhorn YAML.
 
@@ -172,12 +178,22 @@ machine:
 
 ```bash
 talosctl -n 192.168.1.152 patch mc --patch @readahead-longhorn.yaml --dry-run   # check the diff and whether it needs a reboot
-talosctl -n 192.168.1.152 patch mc --patch @readahead-longhorn.yaml
+btc stop                                                                        # clean bitcoind shutdown first (flushes dbcache)
+talosctl -n 192.168.1.152 patch mc --patch @readahead-longhorn.yaml             # applies and Talos reboots the node
 ```
 
-If the dry-run shows other changes besides the rule, the local config file is out of date — apply only the patch, as above.
+- On Talos 1.12.6 a new udev rule **requires a reboot** — the dry-run says `Applied configuration with a reboot (skipped in dry-run)`.
+- If the dry-run shows other changes besides the rule, the local config file is out of date — apply only the patch, as above.
+- The dry-run output includes `cluster.id` / `cluster.secret`. Don't paste it into a runbook or anywhere shared.
+- Alternative without an immediate reboot: `--mode=staged` (applies on the next reboot) + the live `echo 128` via `kubectl debug` + `btc stop`. The manual 128 is lost on every pod restart until the reboot.
 
-The YAML above is the patch agreed during the session. I confirmed it was applied; the content of the final file in the repo was **not re-checked**.
+**Having the file in the repo is not having the rule on the node.** Always check after applying:
+
+```bash
+talosctl -n 192.168.1.152 get machineconfig -o yaml | grep -A3 '^ *udev:'   # rule present, without '#'
+talosctl -n 192.168.1.152 read /sys/block/sde/queue/read_ahead_kb           # 128
+talosctl -n 192.168.1.152 read /sys/block/sdd/queue/read_ahead_kb           # 128 (another Longhorn volume)
+```
 
 ### Verification
 
@@ -189,8 +205,8 @@ for d in sda sdb sdc sdd sde sdf sdg; do
 done
 # expected: IET devices with ra=128
 
-# udev rule present in the machine config
-talosctl -n 192.168.1.152 get machineconfig -o yaml | grep -A2 udev
+# udev rule present and ACTIVE in the machine config (no '#' in front — the commented example doesn't count)
+talosctl -n 192.168.1.152 get machineconfig -o yaml | grep -A3 '^ *udev:'
 
 # amplification: read_bytes should grow on the order of rchar, not GBs per 30 s
 kubectl -n bitcoin-core exec deploy/bitcoin-core -- cat /proc/1/io
@@ -223,7 +239,8 @@ error: Could not locate RPC credentials. No authentication cookie could be found
 
 ### Restarts lose progress
 
-- The effective grace period wasn't enough for bitcoind to flush `dbcache` with a slow disk → SIGKILL → back dozens of blocks. The [init runbook](./bitcoin-core-kubernetes-init-knots-vm-migration.md) set `terminationGracePeriodSeconds: 300`; recommended now: **900**. Not applied yet.
+- During IBD the chainstate only goes to disk when `dbcache` fills up or on a clean shutdown. A restart that ends in SIGKILL rolls back to the last flush — on 2026-12-08 that was two days of work, back to 811200.
+- The summary says the Deployment runs with the **default 30 s** grace period, while the [init runbook](./bitcoin-core-kubernetes-init-knots-vm-migration.md) set `terminationGracePeriodSeconds: 300`. **Check which one is live** (`kubectl -n bitcoin-core get deploy bitcoin-core -o jsonpath='{.spec.template.spec.terminationGracePeriodSeconds}'`). Recommended: **900**. Not applied yet.
 - To restart only the process without Kubernetes killing it: `btc stop` (the container restarts in the same pod, volume stays attached).
 
 ### Node memory — balloon suspected
@@ -231,15 +248,46 @@ error: Could not locate RPC credentials. No authentication cookie could be found
 - `talosctl memory` shows **~9.6 GiB** on `worker-prox`, while Kubernetes sees **16 GB** capacity. Likely the Proxmox balloon, **not confirmed**.
 - So `dbcache=3000` with a 5Gi limit is risky: a container OOMKill throws away progress, and the Talos OOM controller already took Longhorn down before ([2026-11-10](./bitcoin-core-io-error-talos-oom-longhorn-pvc-recreated-empty.md)).
 
+## Update — 2026-12-08: relapse — the patch was never on the node
+
+On 2026-12-07 the patch file was created, but **the rule never got into `worker-prox`'s machine config**. The next day the pod was recreated, the volume re-attached, the device came up at 8192 again and the IBD went slow again (~811,3xx). A restart at 12:32 went back to **811200**, losing everything since 12-07.
+
+How it showed up:
+
+```bash
+talosctl -n 192.168.1.152 read /sys/block/sde/queue/read_ahead_kb   # 8192
+talosctl -n 192.168.1.152 read /sys/block/sdd/queue/read_ahead_kb   # 8192 (another Longhorn volume, works as a control)
+talosctl -n 192.168.1.152 get machineconfig -o yaml | grep -B2 -A4 udev
+# only the commented example:  # udev: / # rules: / # - SUBSYSTEM=="drm" ...
+```
+
+In the process, ~4 min after the restart: `read_bytes` = 67 GB vs `rchar` = 31 MB — same amplification as before.
+
+The dry-run showed the change **needs a reboot** on Talos 1.12.6:
+
+```
+Dry run summary:
+Applied configuration with a reboot (skipped in dry-run).
++    udev:
++        rules:
++            - ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="sd*", ATTRS{vendor}=="IET*", ATTRS{model}=="VIRTUAL-DISK*", ATTR{queue/read_ahead_kb}="128"
+```
+
+Applied with `btc stop` → `talosctl patch mc` → node reboot (commands in [Fix 2](#2-permanent--udev-rule-in-the-talos-machine-config-applied-2026-12-08-needs-a-reboot)). After the reboot `sde` and `sdd` were at 128, the rule showed up uncommented in the machine config, and the IBD was back to the fast pace. **Confirmed by me.**
+
+### Where the patch lives in the repo — open
+
+The file is `~/gitops/bootstrap/talos/clusterconfig/readahead-longhorn.yaml`. `clusterconfig/` is the folder name **talhelper** generates. If the cluster uses talhelper, a loose file there is **not** picked up by the next `talhelper genconfig`, and a later `apply-config` wipes the rule. The durable place is the node's (or global) `patches:` list in `talconfig.yaml`. Whether this repo has a `talconfig.yaml` was **not checked**.
+
 ## Follow-ups
 
-- [ ] Confirm the udev rule works on a **real volume re-attach** (new device comes up with 128).
-- [ ] Re-check `readahead-longhorn.yaml` in the `gitops` repo matches the rule above.
+- [x] udev rule applied on `worker-prox` and validated on a real reboot (2026-12-08): devices come up at 128.
+- [ ] If the cluster uses talhelper: move the patch into `patches:` in `talconfig.yaml` (otherwise it's lost on the next `genconfig` + `apply-config`).
+- [ ] If bitcoin-core can ever run on another node, apply the same patch on the other workers with Longhorn.
 - [ ] Measure `/proc/1/io` after the fix to record the "after".
 - [ ] Confirm peers came back after `initload` finished.
-- [ ] `terminationGracePeriodSeconds: 900` in the Deployment.
+- [ ] **Priority:** `terminationGracePeriodSeconds: 900` in the Deployment — without it every restart rolls the chainstate back to the last flush.
 - [ ] Decide `dbcache` (1500 vs 3000) and memory limit; first sort out the Proxmox balloon (9.6 GiB real vs 16 GB in Kubernetes).
 - [ ] Find out why `bitcoin-cli` doesn't apply `includeconf`.
 - [ ] Optional: check whether the chainstate is in the old format (`ls chainstate/*.ldb | wc -l`; thousands of ~2 MB files → consider `-forcecompactdb`, issue [#35457](https://mirror.b10c.me/bitcoin-bitcoin/35457/)).
 - [ ] Optional: find where the 8192 comes from (`talosctl -n 192.168.1.152 read /sys/block/sde/queue/optimal_io_size`).
-- [ ] Other database volumes on Longhorn (Postgres, MySQL) get the same rule now on `worker-prox`; consider applying it to `worker-rasp` too.
