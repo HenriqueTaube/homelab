@@ -246,6 +246,7 @@ error: Could not locate RPC credentials. No authentication cookie could be found
 ### Node memory — balloon suspected
 
 - `talosctl memory` shows **~9.6 GiB** on `worker-prox`, while Kubernetes sees **16 GB** capacity. Likely the Proxmox balloon, **not confirmed**.
+- **Confirmed on 2026-12-10:** VM 108 had `balloon: 10032`; removed, now 12 GB fixed. See [worker-prox — Talos OOM controller, Proxmox balloon](./worker-prox-talos-oom-proxmox-balloon-bitcoin-core-pod-replaced.md).
 - So `dbcache=3000` with a 5Gi limit is risky: a container OOMKill throws away progress, and the Talos OOM controller already took Longhorn down before ([2026-11-10](./bitcoin-core-io-error-talos-oom-longhorn-pvc-recreated-empty.md)).
 
 ## Update — 2026-12-08: relapse — the patch was never on the node
