@@ -105,3 +105,20 @@ Building `v3.3.1` from the Forgejo mirror surfaced several issues, all now fixed
 - [x] `platform/mempool-db` written, wired into `clusters/homelab/platform/kustomization.yaml`, MariaDB running
 - [x] `apps/mempool` written, wired into `clusters/homelab/apps/kustomization.yaml`, backend/frontend running
 - [x] Confirmed reachable at `http://192.168.1.193:8080`
+
+## Update — 2026-12-14: moved off the Knots VM to in-cluster bitcoin-core + electrs
+
+The topology above (bitcoind Knots + electrs on the Proxmox VM `192.168.1.151`, reached through a selector-less `Service`/`Endpoints` named `knots`) is **no longer used**. Full details in [electrs — init](./electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md).
+
+- Backend now points at `CORE_RPC_HOST: bitcoin-core.bitcoin-core.svc.cluster.local` (Bitcoin Core 31.3, own `rpcauth` user `mempool`) and `ELECTRUM_HOST: electrs.electrs.svc.cluster.local` (romanz electrs 0.12 in the cluster). `MEMPOOL_BACKEND: electrum`, ports and `ELECTRUM_TLS_ENABLED: false` are unchanged.
+- `apps/mempool/base/namespace.yaml` was removed. The namespace is declared only by `platform/mempool-db`, so a Flux prune of `apps/mempool` can't delete the namespace with MariaDB inside.
+- The backend secret moved to `apps/mempool/overlays/homelab/backend-secret.yaml` (under `resources:`). It was first pushed **unencrypted** (`5572301`); both passwords were rotated and the history rewritten (`45fad4f`). If the DB password changed, it also has to be applied with `ALTER USER` in MariaDB, since MariaDB only reads it on first init.
+- `base/service-knots.yaml` and `base/endpoints-knots.yaml` are out of the kustomization but still in the repo.
+- MetalLB pool is now `.189–.196`. The frontend keeps `192.168.1.193`.
+- **Status:** mempool is **commented out** (`##-`) in `clusters/homelab/apps/kustomization.yaml`, waiting for the electrs initial index. `platform/mempool-db` is still running.
+
+Follow-ups:
+
+- [ ] Uncomment `- ../../../apps/mempool/overlays/homelab` after electrs logs `started auto compactions`, then check `kubectl -n mempool logs -f deploy/mempool-backend` and `http://192.168.1.193:8080`.
+- [ ] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml`.
+- [ ] Shut down / remove the Knots VM once mempool is stable.
