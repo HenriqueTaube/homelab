@@ -4,7 +4,7 @@
 
 ## Context
 
-**Status: running, initial sync (IBD) in progress.** The pod is `Running` on `worker-prox`, Flux reconciles it, and volume, network and memory have been checked (2026-11-09). There are still follow-ups after the IBD and for the services that used the old VM (mempool, electrs, Electrum wallet). See [Follow-ups](#follow-ups).
+**Status (updated 2026-12-16): running, IBD finished 2026-12-13, upgraded to Core 31.3 on 2026-12-14** (`rest=1`, one `rpcauth` user per client, `txindex=1` since 2026-12-15). electrs and mempool now use this node: see [electrs — init](./electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md) and [Mempool — first day in-cluster](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md). Original status on 2026-11-09: the pod is `Running` on `worker-prox`, Flux reconciles it, and volume, network and memory have been checked. There are still follow-ups after the IBD and for the services that used the old VM (mempool, electrs, Electrum wallet). See [Follow-ups](#follow-ups).
 
 Two changes happened together:
 
@@ -384,19 +384,19 @@ kubectl -n bitcoin-core exec deploy/bitcoin-core -- bitcoin-cli -conf=/etc/bitco
 
 **After the IBD**
 
-- [ ] When `"initialblockdownload": false`: `dbcache=3000` → `1000` in `configmap.yaml`, memory `4Gi/5Gi` → `2Gi/4Gi` in `deployment.yaml`, push, then `kubectl -n bitcoin-core rollout restart deploy/bitcoin-core` (a changed ConfigMap doesn't restart the pod by itself).
-- [ ] If the pod gets `OOMKilled` during the IBD: lower `dbcache` to ~2500.
+- [x] (Done: IBD finished 2026-12-13, now `dbcache=1000`, memory `2Gi`/`4Gi`.) When `"initialblockdownload": false`: `dbcache=3000` → `1000` in `configmap.yaml`, memory `4Gi/5Gi` → `2Gi/4Gi` in `deployment.yaml`, push, then `kubectl -n bitcoin-core rollout restart deploy/bitcoin-core` (a changed ConfigMap doesn't restart the pod by itself).
+- [x] ~~If the pod gets `OOMKilled` during the IBD: lower `dbcache` to ~2500.~~ IBD finished 2026-12-13.
 
 **Services that depended on the old VM** (they lost their backend when the VM was shut down)
 
-- [ ] **electrs**: create it as an app, pointing at `bitcoin-core.bitcoin-core.svc` (RPC 8332 with `rpcuser=electrs` + password; P2P 8333). It needs **1 MetalLB IP** for wallets (Electrum protocol is plain TCP, so Traefik can't front it): grow the pool (e.g. `.196`) or free one of the conflicting `.193`/`.194`.
+- [x] (Done 2026-12-14, see [electrs — init](./electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md): electrs 0.12 uses RPC + REST on 8332, **not** P2P 8333, and got `192.168.1.196`.) **electrs**: create it as an app, pointing at `bitcoin-core.bitcoin-core.svc` (RPC 8332 with `rpcuser=electrs` + password; P2P 8333). It needs **1 MetalLB IP** for wallets (Electrum protocol is plain TCP, so Traefik can't front it): grow the pool (e.g. `.196`) or free one of the conflicting `.193`/`.194`.
 - [ ] **Electrum wallet**: point it at the new electrs once it exists. Wallets connect to electrs (50001/50002), never directly to bitcoind RPC.
-- [ ] **mempool**: repoint `apps/mempool` (`service-knots.yaml` / `endpoints-knots.yaml`) to `bitcoin-core.bitcoin-core.svc:8332` and to the new electrs. The mempool backend runs in `electrum` mode, so it needs electrs (or `txindex=1`). The Knots node also published ZMQ (`zmqpubrawblock`/`zmqpubrawtx`) for mempool; the new `bitcoin.conf` doesn't, so add it if mempool should keep real-time updates.
+- [x] **mempool**: repoint `apps/mempool` (`service-knots.yaml` / `endpoints-knots.yaml`) to `bitcoin-core.bitcoin-core.svc:8332` and to the new electrs. **Done 2026-12-14**, see [electrs — init](./electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md). The mempool backend runs in `electrum` mode, and it needs electrs **and** `txindex=1` (not "or": block transactions still come from Core via `getrawtransaction`; added 2026-12-15, see [Mempool — first day in-cluster](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md)). The Knots node also published ZMQ (`zmqpubrawblock`/`zmqpubrawtx`) for mempool; the new `bitcoin.conf` doesn't, so add it if mempool should keep real-time updates.
 - [ ] Decide what to do with the stopped Knots VM (delete it, or keep it for a while) and update [`infrastructure/knots-bitcoin`](../infrastructure/knots-bitcoin/README.md) to say it's retired.
 
 **Maintenance**
 
-- [ ] **Plan v29 → v30+** before v29 reaches end of life, keeping `datacarriersize=83`.
+- [x] **Plan v29 → v30+** before v29 reaches end of life, keeping `datacarriersize=83`. Done 2026-12-14: Core **31.3**, `datacarriersize=83` kept.
 - [ ] Align `talosctl` client and server (1.13.8 vs 1.12.6). Reads work; for `apply-config` use a matching client or upgrade the node.
 
 **To confirm**

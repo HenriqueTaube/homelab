@@ -4,6 +4,8 @@
 
 **Status: done, running.** Both `platform/mempool-db` and `apps/mempool` are deployed and reconciled by Flux; mempool is reachable at `http://192.168.1.193:8080`.
 
+> **The topology below (Knots VM) is historical.** Since 2026-12-14 the backend uses `bitcoin-core` and `electrs` inside the cluster: see [Update — 2026-12-14](#update--2026-12-14-moved-off-the-knots-vm-to-in-cluster-bitcoin-core--electrs) and [Update — 2026-12-15](#update--2026-12-15-turned-on-txindex-password-rotation-multi-attach). The PVC wipe in the deploy notes was only safe because the database was empty: **never delete the PVC to change a password now**.
+
 Goal: run [mempool](https://github.com/mempool/mempool) (frontend + backend) in Kubernetes to browse the Bitcoin blockchain/mempool against a self-hosted node, while `bitcoind` (Knots) and `electrs` keep running where they already do — outside Kubernetes, on the Proxmox Ubuntu VM (see [`infrastructure/knots-bitcoin`](../infrastructure/knots-bitcoin/README.md)). This is mempool's normal topology; nothing about the node needs to move into the cluster.
 
 **Why self-host at all**: looking up addresses/transactions/fees through mempool.space's public site lets a third party correlate those lookups — and the wallet activity behind them — with your IP. Running it against your own node keeps that private.
@@ -112,13 +114,22 @@ The topology above (bitcoind Knots + electrs on the Proxmox VM `192.168.1.151`, 
 
 - Backend now points at `CORE_RPC_HOST: bitcoin-core.bitcoin-core.svc.cluster.local` (Bitcoin Core 31.3, own `rpcauth` user `mempool`) and `ELECTRUM_HOST: electrs.electrs.svc.cluster.local` (romanz electrs 0.12 in the cluster). `MEMPOOL_BACKEND: electrum`, ports and `ELECTRUM_TLS_ENABLED: false` are unchanged.
 - `apps/mempool/base/namespace.yaml` was removed. The namespace is declared only by `platform/mempool-db`, so a Flux prune of `apps/mempool` can't delete the namespace with MariaDB inside.
-- The backend secret moved to `apps/mempool/overlays/homelab/backend-secret.yaml` (under `resources:`). It was first pushed **unencrypted** (`5572301`); both passwords were rotated and the history rewritten (`45fad4f`). If the DB password changed, it also has to be applied with `ALTER USER` in MariaDB, since MariaDB only reads it on first init.
+- The backend secret moved to `apps/mempool/overlays/homelab/backend-secret.yaml` (under `resources:`). It was first pushed **unencrypted** (`5572301`); both passwords were rotated and the history rewritten (`45fad4f`, encrypted, checked on GitHub 2026-12-16). Passwords rotated again on 2026-12-15 (`dae7870`). If the DB password changed, it also has to be applied with `ALTER USER` in MariaDB, since MariaDB only reads it on first init.
 - `base/service-knots.yaml` and `base/endpoints-knots.yaml` are out of the kustomization but still in the repo.
 - MetalLB pool is now `.189–.196`. The frontend keeps `192.168.1.193`.
-- **Status:** mempool is **commented out** (`##-`) in `clusters/homelab/apps/kustomization.yaml`, waiting for the electrs initial index. `platform/mempool-db` is still running.
+- **Status (12-14, at the time):** mempool was commented out in `clusters/homelab/apps/kustomization.yaml`, waiting for the electrs initial index. **Turned on the same day in `e3f6f20`.**
 
 Follow-ups:
 
-- [ ] Uncomment `- ../../../apps/mempool/overlays/homelab` after electrs logs `started auto compactions`, then check `kubectl -n mempool logs -f deploy/mempool-backend` and `http://192.168.1.193:8080`.
+- [x] (Done in `e3f6f20`, 2026-12-14.) Uncomment `- ../../../apps/mempool/overlays/homelab` after electrs logs `started auto compactions`, then check `kubectl -n mempool logs -f deploy/mempool-backend` and `http://192.168.1.193:8080`.
 - [ ] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml`.
 - [ ] Shut down / remove the Knots VM once mempool is stable.
+
+## Update — 2026-12-15: turned on, txindex, password rotation, Multi-Attach
+
+Full details in [Mempool — first day on in-cluster bitcoin-core](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md).
+
+- The backend got stuck at block 980266 with `No such mempool transaction. Use -txindex`. Even with `MEMPOOL_BACKEND=electrum`, block transactions come from Bitcoin Core via `getrawtransaction`, so bitcoin-core needs `txindex=1` (added in `342bba7`).
+- Passwords for the backend, MariaDB, bitcoin-core and electrs were rotated (`dae7870`). The MariaDB password was changed with `ALTER USER 'mempool'@'%'` inside the database. **Don't delete the PVC to change credentials.** That was only done in the first deploy above, when the database was empty.
+- A `rollout restart` of `mempool-mysql` hit `Multi-Attach error`: `RollingUpdate` on a RWO volume. `strategy: Recreate`, 30s tolerations, PVC backup labels and the secret moved to the overlay are written in the k8s agent's `out/`, not yet committed.
+

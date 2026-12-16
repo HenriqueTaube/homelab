@@ -13,7 +13,7 @@ To get there, bitcoin-core went from 29.5 to **31.3**, got `rest=1` (electrs 0.1
 
 Along the way: a wrong value in the electrs secret (the `salt$hash` instead of the password) plus a TOML syntax error caused a CrashLoopBackOff; electrs crashed on `os error 99` (ephemeral ports exhausted); a mempool secret was pushed to GitHub **unencrypted** and had to be rotated; and a manual pod delete caused a RocksDB `LOCK` error.
 
-**Status:** electrs running and building the initial index (height ~126000 at ~15:08 on 12-14). bitcoin-core 31.3 running with `rest=1` and 3 `rpcauth` users. mempool manifests fixed, but the app is **still commented out** in the cluster, waiting for the index to finish.
+**Status:** electrs running and building the initial index (height ~126000 at ~15:08 on 12-14). bitcoin-core 31.3 running with `rest=1` and 3 `rpcauth` users. mempool manifests fixed, but the app was **still commented out** at that point, waiting for the index to finish. **Update 2026-12-15:** mempool was turned on in `e3f6f20` (12-14) and needed `txindex=1` on bitcoin-core, see [Mempool — first day in-cluster](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md).
 
 ## Environment
 
@@ -262,7 +262,7 @@ kubectl -n electrs rollout restart deploy/electrs   # never delete the pod by ha
 - Higher `rpcmaxconnections` on bitcoind (default 16), the workaround from the upstream issue.
 - Definitive fix: image **v0.12.1** when Umbrel publishes it (no reindex needed).
 
-### mempool (`apps/mempool`) — manifests fixed, app still commented out
+### mempool (`apps/mempool`) — manifests fixed, turned on in `e3f6f20`
 
 Commits `45fad4f` and `aa8736f`:
 
@@ -334,13 +334,13 @@ Initial index estimate: old blocks go fast (~0.3–0.5 s per 1000 blocks). From 
 - [ ] If `os error 99` keeps happening: `net.ipv4.ip_local_port_range` sysctl in the electrs `patch-deployment.yaml`. Move to v0.12.1 when Umbrel publishes it.
 - [ ] Test `server.version` on `192.168.1.196:50001` and connect Sparrow (`:t`).
 - [ ] Pin `volumeName` in `apps/electrs/overlays/homelab/patch-pvc.yaml` (`kubectl -n electrs get pvc electrs-data -o jsonpath='{.spec.volumeName}'`), so a recreated PVC doesn't come back empty (lesson from 2026-11-10).
-- [ ] mempool: test the `mempool` RPC login, run `ALTER USER` if the DB password changed, uncomment `- ../../../apps/mempool/overlays/homelab` **after the index**, watch `kubectl -n mempool logs -f deploy/mempool-backend`, open `http://192.168.1.193:8080`.
+- [x] (Turned on in `e3f6f20`; `txindex` and password rotation on 12-15, see [Mempool — first day in-cluster](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md).) mempool: test the `mempool` RPC login, run `ALTER USER` if the DB password changed, uncomment `- ../../../apps/mempool/overlays/homelab` **after the index**, watch `kubectl -n mempool logs -f deploy/mempool-backend`, open `http://192.168.1.193:8080`.
 - [ ] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml` (out of the kustomization, still in the repo).
 - [ ] Update the LoadBalancer IP table in the k8s agent `CLAUDE.md` (pool `.189–.196`, `.196` = electrs, `.189` free).
 - [ ] NetworkPolicy in `bitcoin-core`: allow 8332 only from `electrs` and `mempool` (REST has no auth).
 - [ ] Per-user `rpcwhitelist` + `rpcwhitelistdefault=0`, after seeing the methods in the DEBUG log.
 - [ ] electrs metrics `:4224` in Alloy/Grafana (`index_height`).
 - [ ] TLS 50002 via Traefik `IngressRouteTCP`, only if a wallet requires it.
-- [ ] mempool backlog: probes, resources, securityContext, `Recreate` and backup label on the `mempool-mysql` PVC, multi-arch images.
+- [ ] mempool backlog: probes, resources, securityContext, `Recreate` and backup label on the `mempool-mysql` PVC (`Recreate` and labels written in the k8s agent's `out/` on 12-15, not committed), multi-arch images.
 - [ ] Pre-commit hook that blocks `*secret*.yaml` without `sops:`.
 - [ ] Shut down / remove the Knots VM (`192.168.1.151`) once mempool is stable in the cluster.

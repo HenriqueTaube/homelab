@@ -266,7 +266,7 @@ Each unclean stop costs thousands of IBD blocks and aborts the ext4 journal; rep
 - [ ] Watch `dmesg` for `OOM controller` for the rest of the IBD. If it comes back at 16 GB, try lower `vm.dirty_*` sysctls on worker-prox.
 - [ ] Confirm which pod is BestEffort `e7821830` and look into the 134 restarts of `longhorn-manager-lcs64`.
 - [ ] Check the 2 TB SSD model (`smartctl -i`) and the VM 108 disk config (`qm config 108`).
-- [ ] Document the pinned `volumeName` and the "do not delete the PVC" warning in the `apps/bitcoin-core` README.
-- [ ] After IBD: `dbcache=1000` and memory 2Gi/3Gi (or 2Gi/4Gi), as already planned in the [init runbook](./bitcoin-core-kubernetes-init-knots-vm-migration.md#follow-ups).
+- [x] Document the pinned `volumeName` and the "do not delete the PVC" warning in the `apps/bitcoin-core` README. Done in `259f53e` (2026-12-14), section Storage.
+- [x] (Done: `dbcache=1000`, memory 2Gi/4Gi after the IBD finished on 2026-12-13.) After IBD: `dbcache=1000` and memory 2Gi/3Gi (or 2Gi/4Gi), as already planned in the [init runbook](./bitcoin-core-kubernetes-init-knots-vm-migration.md#follow-ups).
 - [ ] Optional: install metrics-server for `kubectl top`.
 - [ ] Alerting: Longhorn volumes `faulted`/`degraded` and `OOM controller` in the Talos log (Alloy → Loki).

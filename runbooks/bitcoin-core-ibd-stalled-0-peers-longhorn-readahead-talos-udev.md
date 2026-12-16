@@ -287,8 +287,8 @@ The file is `~/gitops/bootstrap/talos/clusterconfig/readahead-longhorn.yaml`. `c
 - [ ] If bitcoin-core can ever run on another node, apply the same patch on the other workers with Longhorn.
 - [ ] Measure `/proc/1/io` after the fix to record the "after".
 - [ ] Confirm peers came back after `initload` finished.
-- [ ] **Priority:** `terminationGracePeriodSeconds: 900` in the Deployment — without it every restart rolls the chainstate back to the last flush.
-- [ ] Decide `dbcache` (1500 vs 3000) and memory limit; first sort out the Proxmox balloon (9.6 GiB real vs 16 GB in Kubernetes).
+- [ ] **Priority:** `terminationGracePeriodSeconds: 900` in the Deployment (as of 2026-12-14 the README says `300`) — without it every restart rolls the chainstate back to the last flush.
+- [x] Decide `dbcache` (1500 vs 3000) and memory limit; first sort out the Proxmox balloon (9.6 GiB real vs 16 GB in Kubernetes). Done: balloon removed 2026-12-10 (VM 108 at 12 GB fixed, see [worker-prox — Talos OOM / Proxmox balloon](./worker-prox-talos-oom-proxmox-balloon-bitcoin-core-pod-replaced.md)); after the IBD it runs `dbcache=1000`, memory `2Gi`/`4Gi`.
 - [ ] Find out why `bitcoin-cli` doesn't apply `includeconf`.
 - [ ] Optional: check whether the chainstate is in the old format (`ls chainstate/*.ldb | wc -l`; thousands of ~2 MB files → consider `-forcecompactdb`, issue [#35457](https://mirror.b10c.me/bitcoin-bitcoin/35457/)).
 - [ ] Optional: find where the 8192 comes from (`talosctl -n 192.168.1.152 read /sys/block/sde/queue/optimal_io_size`).
