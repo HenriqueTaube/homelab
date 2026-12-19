@@ -257,10 +257,10 @@ Then open `http://192.168.1.193:8080` and check that recent blocks show up.
 
 - [ ] Confirm `getindexinfo` shows `txindex` `synced: true` and the backend left the `980266` loop.
 - [ ] Record how the Multi-Attach of 12-15 ended (`volumeattachments` output).
-- [ ] Copy the k8s agent's `out/platform/mempool-db/` into the repo (`Recreate`, tolerations, PVC labels, secret in the overlay), then update the [mempool-db README](../out/gitops/platform/mempool-db/README.md) version written here.
-- [ ] `git rm apps/mempool/base/service-knots.yaml apps/mempool/base/endpoints-knots.yaml`.
+- [ ] Copy the k8s agent's `out/platform/mempool-db/` into the repo (`Recreate`, tolerations, PVC labels; the secret move to the overlay is already done in gitops `51b3827`), then update the [mempool-db README](https://github.com/HenriqueTaube/gitops/blob/master/platform/mempool-db/README.md).
+- [x] `git rm apps/mempool/base/service-knots.yaml apps/mempool/base/endpoints-knots.yaml`. **Done** in gitops `51b3827` (2026-12-16), together with the secret move.
 - [ ] Same `Recreate` + tolerations in `platform/forgejo-db` (backlog items 2 and 3).
 - [ ] mempool-db requests/limits (measure with `kubectl top pod -n mempool`) and probes (`healthcheck.sh --connect --innodb_initialized`).
 - [ ] NetworkPolicy: only `app: mempool-backend` reaches `mempool-mysql:3306`; only `electrs` and `mempool` reach `bitcoin-core:8332`.
 - [ ] Fix the stale header comment in the bitcoin-core ConfigMap (`# Bitcoin Core 29.x`, the node runs 31.3).
-- [ ] Shut down / remove the Knots VM (`192.168.1.151`).
+- [x] Shut down / remove the Knots VM (`192.168.1.151`). **Done 2026-12-19** (`qm destroy 103`), see [Knots VM 103 destroyed](./knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md).

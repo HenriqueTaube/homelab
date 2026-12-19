@@ -10,7 +10,7 @@ Goal: run [mempool](https://github.com/mempool/mempool) (frontend + backend) in 
 
 **Why self-host at all**: looking up addresses/transactions/fees through mempool.space's public site lets a third party correlate those lookups — and the wallet activity behind them — with your IP. Running it against your own node keeps that private.
 
-Actual Kubernetes manifests live in the separate `gitops` repo (`~/gitops`, `github.com/chtaube/gitops`), following the existing `apps/<name>/base` + `overlays` Kustomize pattern (see `apps/forgejo`, `apps/wireguard` for reference). This file just tracks the plan/decisions; the manifests themselves belong in that repo.
+Actual Kubernetes manifests live in the separate `gitops` repo (`~/gitops`, `github.com/HenriqueTaube/gitops`), following the existing `apps/<name>/base` + `overlays` Kustomize pattern (see `apps/forgejo`, `apps/wireguard` for reference). This file just tracks the plan/decisions; the manifests themselves belong in that repo.
 
 ## Decisions made
 
@@ -122,8 +122,8 @@ The topology above (bitcoind Knots + electrs on the Proxmox VM `192.168.1.151`, 
 Follow-ups:
 
 - [x] (Done in `e3f6f20`, 2026-12-14.) Uncomment `- ../../../apps/mempool/overlays/homelab` after electrs logs `started auto compactions`, then check `kubectl -n mempool logs -f deploy/mempool-backend` and `http://192.168.1.193:8080`.
-- [ ] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml`.
-- [ ] Shut down / remove the Knots VM once mempool is stable.
+- [x] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml`. **Done** in gitops `51b3827` (2026-12-16).
+- [x] Shut down / remove the Knots VM once mempool is stable. **Done 2026-12-19:** VM 103 destroyed, see [Knots VM 103 destroyed](./knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md).
 
 ## Update — 2026-12-15: turned on, txindex, password rotation, Multi-Attach
 

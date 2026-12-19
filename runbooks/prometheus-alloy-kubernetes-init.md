@@ -9,7 +9,7 @@ Goal: bring the Kubernetes cluster itself into observability. Today only the Pro
 - **Prometheus** (`kube-prometheus-stack`) for cluster/node/pod metrics
 - **Alloy** (DaemonSet) for pod/container logs, shipped to the **same** Loki instance already used by the Proxmox VMs — no second Loki needed
 
-Both are new deployments; the actual Kubernetes manifests will live in the separate `gitops` repo (`~/gitops`, `github.com/chtaube/gitops`), following the existing `apps/<name>/base` + `overlays` Kustomize pattern (see `apps/mempool`, `apps/forgejo` for reference). This file just tracks the plan/decisions.
+Both are new deployments; the actual Kubernetes manifests will live in the separate `gitops` repo (`~/gitops`, `github.com/HenriqueTaube/gitops`), following the existing `apps/<name>/base` + `overlays` Kustomize pattern (see `apps/mempool`, `apps/forgejo` for reference). This file just tracks the plan/decisions.
 
 See also [`kubernetes/grafana/roadmap/ROADMAP.md`](../kubernetes/grafana/roadmap/ROADMAP.md) and [`kubernetes/loki/ROADMAP.md`](../kubernetes/loki/ROADMAP.md), which already had the Alloy-DaemonSet-for-k8s-logs idea noted under Grafana's/Loki's docs — this runbook consolidates that with the new Prometheus piece since it's a cluster-wide concern, not specific to either service.
 

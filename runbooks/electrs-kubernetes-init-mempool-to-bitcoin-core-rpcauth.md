@@ -335,7 +335,7 @@ Initial index estimate: old blocks go fast (~0.3–0.5 s per 1000 blocks). From 
 - [ ] Test `server.version` on `192.168.1.196:50001` and connect Sparrow (`:t`).
 - [ ] Pin `volumeName` in `apps/electrs/overlays/homelab/patch-pvc.yaml` (`kubectl -n electrs get pvc electrs-data -o jsonpath='{.spec.volumeName}'`), so a recreated PVC doesn't come back empty (lesson from 2026-11-10).
 - [x] (Turned on in `e3f6f20`; `txindex` and password rotation on 12-15, see [Mempool — first day in-cluster](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md).) mempool: test the `mempool` RPC login, run `ALTER USER` if the DB password changed, uncomment `- ../../../apps/mempool/overlays/homelab` **after the index**, watch `kubectl -n mempool logs -f deploy/mempool-backend`, open `http://192.168.1.193:8080`.
-- [ ] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml` (out of the kustomization, still in the repo).
+- [x] Delete `apps/mempool/base/service-knots.yaml` and `endpoints-knots.yaml`. **Done** in gitops `51b3827` (2026-12-16).
 - [ ] Update the LoadBalancer IP table in the k8s agent `CLAUDE.md` (pool `.189–.196`, `.196` = electrs, `.189` free).
 - [ ] NetworkPolicy in `bitcoin-core`: allow 8332 only from `electrs` and `mempool` (REST has no auth).
 - [ ] Per-user `rpcwhitelist` + `rpcwhitelistdefault=0`, after seeing the methods in the DEBUG log.
@@ -343,4 +343,4 @@ Initial index estimate: old blocks go fast (~0.3–0.5 s per 1000 blocks). From 
 - [ ] TLS 50002 via Traefik `IngressRouteTCP`, only if a wallet requires it.
 - [ ] mempool backlog: probes, resources, securityContext, `Recreate` and backup label on the `mempool-mysql` PVC (`Recreate` and labels written in the k8s agent's `out/` on 12-15, not committed), multi-arch images.
 - [ ] Pre-commit hook that blocks `*secret*.yaml` without `sops:`.
-- [ ] Shut down / remove the Knots VM (`192.168.1.151`) once mempool is stable in the cluster.
+- [x] Shut down / remove the Knots VM (`192.168.1.151`) once mempool is stable in the cluster. **Done 2026-12-19** (`qm destroy 103`), see [Knots VM 103 destroyed](./knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md).

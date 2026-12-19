@@ -1,6 +1,6 @@
 # Bitcoin Core — init: full node in Kubernetes, replacing the Knots node on the Proxmox Ubuntu VM
 
-> Follow-up to [Mempool — init](./mempool-kubernetes-init.md), which ran mempool against `bitcoind` Knots + electrs on a Proxmox Ubuntu VM. That VM is now **shut down**. The node runs as `apps/bitcoin-core` in the cluster instead, on Bitcoin Core v29.5, with its own 2 TB disk on `worker-prox`.
+> Follow-up to [Mempool — init](./mempool-kubernetes-init.md), which ran mempool against `bitcoind` Knots + electrs on a Proxmox Ubuntu VM. That VM is now **gone**: shut down on 2026-11-09 and destroyed on 2026-12-19 ([Knots VM 103 destroyed](./knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md)). The node runs as `apps/bitcoin-core` in the cluster instead, on Bitcoin Core v29.5, with its own 2 TB disk on `worker-prox`.
 
 ## Context
 
@@ -392,7 +392,7 @@ kubectl -n bitcoin-core exec deploy/bitcoin-core -- bitcoin-cli -conf=/etc/bitco
 - [x] (Done 2026-12-14, see [electrs — init](./electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md): electrs 0.12 uses RPC + REST on 8332, **not** P2P 8333, and got `192.168.1.196`.) **electrs**: create it as an app, pointing at `bitcoin-core.bitcoin-core.svc` (RPC 8332 with `rpcuser=electrs` + password; P2P 8333). It needs **1 MetalLB IP** for wallets (Electrum protocol is plain TCP, so Traefik can't front it): grow the pool (e.g. `.196`) or free one of the conflicting `.193`/`.194`.
 - [ ] **Electrum wallet**: point it at the new electrs once it exists. Wallets connect to electrs (50001/50002), never directly to bitcoind RPC.
 - [x] **mempool**: repoint `apps/mempool` (`service-knots.yaml` / `endpoints-knots.yaml`) to `bitcoin-core.bitcoin-core.svc:8332` and to the new electrs. **Done 2026-12-14**, see [electrs — init](./electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md). The mempool backend runs in `electrum` mode, and it needs electrs **and** `txindex=1` (not "or": block transactions still come from Core via `getrawtransaction`; added 2026-12-15, see [Mempool — first day in-cluster](./mempool-in-cluster-txindex-db-password-rotation-multi-attach.md)). The Knots node also published ZMQ (`zmqpubrawblock`/`zmqpubrawtx`) for mempool; the new `bitcoin.conf` doesn't, so add it if mempool should keep real-time updates.
-- [ ] Decide what to do with the stopped Knots VM (delete it, or keep it for a while) and update [`infrastructure/knots-bitcoin`](../infrastructure/knots-bitcoin/README.md) to say it's retired.
+- [x] Decide what to do with the stopped Knots VM (delete it, or keep it for a while) and update [`infrastructure/knots-bitcoin`](../infrastructure/knots-bitcoin/README.md) to say it's retired. **Done 2026-12-19:** VM 103 destroyed (`qm destroy 103`), README marked retired. See [Knots VM 103 destroyed](./knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md). The passthrough SSDs were not touched by the destroy.
 
 **Maintenance**
 
@@ -402,7 +402,7 @@ kubectl -n bitcoin-core exec deploy/bitcoin-core -- bitcoin-cli -conf=/etc/bitco
 **To confirm**
 
 - [ ] The real `minSize` in `worker-prox.yaml`: notes from different sessions say `1700GiB` and `1800GiB` (`1800GiB` was the one dry-run and applied).
-- [ ] What the ~2 TB disk physically is. The Talos notes describe a single 2 TB SSD; the other notes describe the two 1 TB SSDs that held the Knots data (LVM `vg_knots` on the host: CT1000BX500 + Kingston SA400 960G) re-presented as one ~2 TB volume. The reported size (~1954 GB) matches the second. Record model/serial and the host device.
+- [ ] What the ~2 TB disk physically is. **Likely answer (2026-12-19):** the gitops `infrastructure/longhorn` README says `ssd-bitcoin` is the Crucial BX500 1TB + Kingston A400 960GB joined on the host, i.e. VM 103's old `scsi1`/`scsi2` (by-id in `infrastructure/knots-bitcoin/config/proxmox-vm-103.conf`). Still to confirm with `qm config 108` and `lsblk` on the host. The Talos notes describe a single 2 TB SSD; the other notes describe the two 1 TB SSDs that held the Knots data (LVM `vg_knots` on the host: CT1000BX500 + Kingston SA400 960G) re-presented as one ~2 TB volume. The reported size (~1954 GB) matches the second. Record model/serial and the host device.
 - [ ] Whether the kubelet `extraMounts` bind for `/var/mnt/bitcoin` was needed.
 - [ ] Final `storageReserved` on `ssd-bitcoin` (patch used 50 GiB, UI showed 30 Gi reserved).
 - [ ] **Exclusivity of the disk:** volumes **without** a `diskSelector` (e.g. `longhorn-2`) can still land on tagged disks. To keep `ssd-bitcoin` for bitcoin only, tag `hd-barracuda` and set a `diskSelector` on `longhorn-2`.
