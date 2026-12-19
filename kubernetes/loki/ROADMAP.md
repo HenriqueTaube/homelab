@@ -2,9 +2,7 @@
 
 ## Kubernetes + Talos OS log ingestion
 
-Install Grafana Alloy as a DaemonSet to collect pod logs from every node and ship to Loki.
-
-See `kubernetes/grafana/ROADMAP.md` for the full Alloy setup plan.
+Pod logs: **done** (2026-08-04). Grafana Alloy runs as a DaemonSet and ships every pod's logs and the Kubernetes events to Loki. See [`kubernetes/alloy`](../alloy/README.md) and the [Prometheus + Alloy init runbook](../../runbooks/prometheus-alloy-kubernetes-init.md). Talos OS (node) logs are still not collected.
 
 ## Known limitations
 
@@ -31,8 +29,8 @@ kubectl debug -it -n loki deployment/loki --image=busybox --target=loki
 
 ## TODO
 
-- [ ] Install Alloy as DaemonSet to collect Kubernetes pod logs
+- [x] Install Alloy as DaemonSet to collect Kubernetes pod logs (2026-08-04)
 - [ ] Configure Talos OS log forwarding to Alloy (via syslog UDP)
-- [ ] Configure Pi-hole Alloy to ship logs to Loki
+- [x] Configure Pi-hole Alloy to ship logs to Loki (2026-12-19, `auth.log` only, see [`infrastructure/pihole/alloy`](../../infrastructure/pihole/alloy/README.md))
 - [ ] Set up log retention policy (currently no limit configured)
 - [ ] Add Loki alerting rules for ingestion errors

@@ -1,6 +1,6 @@
 # Longhorn
 
-Distributed persistent storage for the Kubernetes cluster. Manifests are managed in the [gitops](https://github.com/chtaube/gitops) repo under `infrastructure/longhorn`.
+Distributed persistent storage for the Kubernetes cluster. Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo under `infrastructure/longhorn`.
 
 ## Stack
 
@@ -8,23 +8,36 @@ Distributed persistent storage for the Kubernetes cluster. Manifests are managed
 |-----------|---------|
 | Namespace | `longhorn-system` |
 | Version | `v1.11.1` |
-| Replicas | 2 (one per node) |
-| StorageClass | `longhorn-2` |
-| Backup target | NFS at `192.168.1.224:/srv/backup/nfs` |
-| Backup schedule | Every 2 days at 01:00, keeps 2 backups |
+| Replicas | 2 (one per node), except `longhorn-bitcoin` (1) |
+| StorageClasses | `longhorn` (default, from the install), `longhorn-2`, `longhorn-bitcoin` |
+| Backup targets | NFS at `192.168.1.224:/srv/backup/nfs` and `.../nfs/nfs2` (same disk) |
+| Backup schedule | Every 2 days at 01:00, keeps 2 backups (bitcoin volumes excluded) |
 
 ## Nodes with Longhorn storage
 
-| Node | IP | Disk | Mount |
-|------|----|------|-------|
-| `worker-prox` | `192.168.1.152` | 500GB HDD | `/var/mnt/longhorn` |
-| `worker-rasp` | `192.168.1.91` | 120GB SSD | `/var/mnt/ssd/longhorn` |
+| Node | IP | Longhorn disk | Hardware | Mount | Tag |
+|------|----|---------------|----------|-------|-----|
+| `worker-prox` | `192.168.1.152` | `hd-barracuda` | Seagate ST500VT003 500GB HDD, Proxmox VM 108 `scsi2` (replaced the failing ST500LM012 on 2026-09-30) | `/var/mnt/longhorn` | — |
+| `worker-prox` | `192.168.1.152` | `ssd-bitcoin` | ~1.95 TB: Crucial BX500 1TB + Kingston A400 960GB joined on the Proxmox host (the old Knots VM disks), VM 108 `scsi3` | `/var/mnt/bitcoin` | `bitcoin` |
+| `worker-rasp` | `192.168.1.91` | `ssd` | Kingston A400 120GB SSD on a USB adapter (`uas`; hung twice under rebuild load) | `/var/mnt/ssd/longhorn` | — |
+
+The disks are mounted by Talos `UserVolumeConfig` (always at `/var/mnt/<name>`), selected by VM SCSI slot on `worker-prox`.
+
+## StorageClasses
+
+| Class | Replicas | Used by |
+|-------|----------|---------|
+| `longhorn` | Longhorn default (created by the install, default class) | Forgejo, Forgejo DB, Loki, mempool DB, WireGuard |
+| `longhorn-2` | 2, one per node | Grafana's CloudNativePG cluster |
+| `longhorn-bitcoin` | 1, `strict-local`, `diskSelector: bitcoin`, `Retain` (defined in gitops `apps/bitcoin-core`) | bitcoin-core (1300Gi) and electrs (150Gi), pinned to `worker-prox` |
+
+The chain and the electrs index are too big for the other disks and can be rebuilt from the network, so they keep one copy and no backup. See the [Bitcoin Core init runbook](../../runbooks/bitcoin-core-kubernetes-init-knots-vm-migration.md).
 
 ## Why Longhorn
 
 Before Longhorn, persistent storage used plain Kubernetes PVs — volume data only existed on the node where it was first created. Pods had to be pinned with `nodeSelector` or they would fail to mount their data on a different node.
 
-Longhorn replicates volumes across both nodes (2 replicas), so pods can schedule freely and data is always available. Volumes are also backed up automatically to NFS.
+Longhorn replicates volumes across both nodes (2 replicas), so pods can schedule freely and data is always available. Volumes are also backed up automatically to NFS (except the bitcoin ones, see above).
 
 ## Talos requirements
 

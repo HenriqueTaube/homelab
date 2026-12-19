@@ -2,7 +2,9 @@
 
 ## Kubernetes + Talos OS Observability
 
-### 1. Install Grafana Alloy as DaemonSet
+### 1. Install Grafana Alloy as DaemonSet — done (2026-08-04)
+
+Installed and running; see [`kubernetes/alloy`](../../alloy/README.md) and the [Prometheus + Alloy init runbook](../../../runbooks/prometheus-alloy-kubernetes-init.md). The plan below is kept as it was written.
 
 ```bash
 helm repo add grafana https://grafana.github.io/helm-charts

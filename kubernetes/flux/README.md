@@ -1,6 +1,6 @@
 # Flux CD
 
-GitOps controller for the Kubernetes cluster. Flux watches the [gitops](https://github.com/chtaube/gitops) repository and automatically reconciles the cluster state with what is declared there.
+GitOps controller for the Kubernetes cluster. Flux watches the [gitops](https://github.com/HenriqueTaube/gitops) repository and automatically reconciles the cluster state with what is declared there.
 
 ## Stack
 

@@ -1,6 +1,6 @@
 # WireGuard
 
-VPN for remote access to the home network. Runs plain WireGuard without a web UI, configured manually via config files. Manifests are managed in the [gitops](https://github.com/chtaube/gitops) repo under `apps/wireguard`.
+VPN for remote access to the home network. Runs plain WireGuard without a web UI, configured manually via config files. Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo under `apps/wireguard`.
 
 ## Stack
 

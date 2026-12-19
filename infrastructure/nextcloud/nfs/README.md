@@ -19,8 +19,10 @@ The Nextcloud VM also acts as an NFS server for the Kubernetes cluster, providin
 ├── loki/          ← NFS volume for Loki
 ├── longhorn/      ← NFS volume for Longhorn
 ├── wireguard/     ← NFS volume for WireGuard
-└── nfs2/
+└── nfs2/          ← Longhorn backup target `default` (used by `longhorn-2`)
 ```
+
+The `forgejo`, `forgejo-mysql`, `grafana`, `loki`, `longhorn` and `wireguard` folders date from before Longhorn, when apps used NFS volumes directly. Those apps now use Longhorn PVCs (see [`kubernetes/longhorn`](../../../kubernetes/longhorn/README.md)), so the folders are probably leftovers; check before deleting. Longhorn backups go to `backupstore/` under both targets (`nfs` and `nfs/nfs2`), which share this one disk.
 
 ## Install on a fresh VM
 

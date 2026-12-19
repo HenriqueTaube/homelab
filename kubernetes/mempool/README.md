@@ -1,6 +1,6 @@
 # Mempool
 
-Self-hosted [mempool](https://github.com/mempool/mempool) block explorer — frontend + backend, images built from a Forgejo mirror of the upstream repo. `bitcoind` (Knots) and `electrs` are **not** part of this stack — they run outside Kubernetes on the Proxmox Ubuntu VM (see [`infrastructure/knots-bitcoin`](../../infrastructure/knots-bitcoin/README.md)). See the [init runbook](../../runbooks/mempool-kubernetes-init.md) for the full planning history, build/deploy gotchas, and current status.
+Self-hosted [mempool](https://github.com/mempool/mempool) block explorer — frontend + backend, images built from a Forgejo mirror of the upstream repo. `bitcoind` and `electrs` are **not** part of this stack: since 2026-12-14 they are separate in-cluster apps in `gitops` (`apps/bitcoin-core`, `apps/electrs`). Before that they ran on the Knots VM on Proxmox, which was destroyed on 2026-12-19 (see [`infrastructure/knots-bitcoin`](../../infrastructure/knots-bitcoin/README.md), now retired). See the [init runbook](../../runbooks/mempool-kubernetes-init.md) for the full planning history, build/deploy gotchas, and current status.
 
 **Status: running**, reachable at `http://192.168.1.193:8080`.
 
@@ -14,7 +14,7 @@ Self-hosted [mempool](https://github.com/mempool/mempool) block explorer — fro
 | Frontend image | `192.168.1.191:3000/henrique/mempool-frontend:v3.3.1` (`arm64` only — see runbook) |
 | Backend image | `192.168.1.191:3000/henrique/mempool-backend:v3.3.1` (`arm64` only — see runbook) |
 | Node pinning | Both Deployments pinned to `worker-rasp` (`nodeSelector`), since the images are `arm64`-only |
-| Backend mode | `electrum` (talks to Knots VM's `electrs` on `50001`) |
+| Backend mode | `electrum`: `electrs.electrs.svc.cluster.local:50001` + Core RPC at `bitcoin-core.bitcoin-core.svc.cluster.local:8332` (needs `txindex=1`) |
 | Database | MariaDB, standalone in-cluster (`platform/mempool-db` in `gitops`) |
 | Storage | Longhorn PVC (MariaDB) |
 | External IP | `192.168.1.193` (MetalLB LoadBalancer, LAN only) |

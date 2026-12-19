@@ -25,3 +25,29 @@ prometheus.scrape "default" {
   // prometheus.relabel).
   ]
 }
+
+// ---- Logs -> Loki (same pattern as nextcloud/alloy/config.alloy) ----
+// Only the live file, no "*": a glob would also match auth.log.1 (re-read after
+// rotation) and auth.log.N.gz (binary, needs a decompression block).
+// The alloy user needs read access: sudo usermod -aG adm alloy
+local.file_match "pihole_logs" {
+  path_targets = [
+    {
+      __path__ = "/var/log/auth.log",
+      job      = "authlog",
+      host     = "pihole",
+      app      = "ssh",
+    },
+  ]
+}
+
+loki.source.file "pihole_logs" {
+  targets    = local.file_match.pihole_logs.targets
+  forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://192.168.1.192:3100/loki/api/v1/push"
+  }
+}

@@ -35,6 +35,84 @@
         "x": 0,
         "y": 0
       },
+      "id": 11,
+      "options": {
+        "dedupStrategy": "none",
+        "enableInfiniteScrolling": false,
+        "enableLogDetails": true,
+        "showControls": false,
+        "showTime": false,
+        "sortOrder": "Descending",
+        "unwrappedColumns": false,
+        "wrapLogMessage": false
+      },
+      "pluginVersion": "12.4.1",
+      "targets": [
+        {
+          "direction": "backward",
+          "editorMode": "builder",
+          "expr": "{namespace=\"longhorn-system\"} |~ `Completed`",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "Backup Longhorn",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "dfkadlswcwf0gf"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "dedupStrategy": "none",
+        "enableInfiniteScrolling": false,
+        "enableLogDetails": true,
+        "showControls": false,
+        "showTime": false,
+        "sortOrder": "Descending",
+        "unwrappedColumns": false,
+        "wrapLogMessage": false
+      },
+      "pluginVersion": "12.4.1",
+      "targets": [
+        {
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{job=\"authlog\", host=~\"nextcloud|pihole\"} |~ `(?i)invalid|failed|failure`",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "ssh",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "dfkadlswcwf0gf"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
       "id": 7,
       "options": {
         "dedupStrategy": "none",
@@ -72,9 +150,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 0
+        "y": 8
       },
-      "id": 4,
+      "id": 9,
       "options": {
         "dedupStrategy": "none",
         "enableInfiniteScrolling": false,
@@ -90,12 +168,12 @@
         {
           "direction": "backward",
           "editorMode": "code",
-          "expr": "{job=\"authlog\"} |~ `(?i)invalid|failed|failure`",
+          "expr": "{namespace=\"bitcoin-core\", container=\"bitcoind\"}",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "ssh",
+      "title": "bitcoind",
       "type": "logs"
     },
     {
@@ -111,7 +189,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 16
       },
       "id": 2,
       "options": {
@@ -150,9 +228,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 16
       },
-      "id": 9,
+      "id": 8,
       "options": {
         "dedupStrategy": "none",
         "enableInfiniteScrolling": false,
@@ -167,13 +245,13 @@
       "targets": [
         {
           "direction": "backward",
-          "editorMode": "builder",
-          "expr": "{job=\"bitcoind\"} |= ``",
+          "editorMode": "code",
+          "expr": "{namespace=\"electrs\", container=\"electrs\"}",
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "bitcoind",
+      "title": "electrs",
       "type": "logs"
     },
     {
@@ -189,7 +267,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 24
       },
       "id": 1,
       "options": {
@@ -233,45 +311,6 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 16
-      },
-      "id": 8,
-      "options": {
-        "dedupStrategy": "none",
-        "enableInfiniteScrolling": false,
-        "enableLogDetails": true,
-        "showControls": false,
-        "showTime": false,
-        "sortOrder": "Descending",
-        "unwrappedColumns": false,
-        "wrapLogMessage": false
-      },
-      "pluginVersion": "12.4.1",
-      "targets": [
-        {
-          "direction": "backward",
-          "editorMode": "code",
-          "expr": "{job=\"electrs\"} |= ``",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "electrs",
-      "type": "logs"
-    },
-    {
-      "datasource": {
-        "type": "loki",
-        "uid": "dfkadlswcwf0gf"
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
         "y": 24
       },
       "id": 5,
@@ -296,45 +335,6 @@
         }
       ],
       "title": "disk problem nextcloud",
-      "type": "logs"
-    },
-    {
-      "datasource": {
-        "type": "loki",
-        "uid": "dfkadlswcwf0gf"
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 24
-      },
-      "id": 10,
-      "options": {
-        "dedupStrategy": "none",
-        "enableInfiniteScrolling": false,
-        "enableLogDetails": true,
-        "showControls": false,
-        "showTime": false,
-        "sortOrder": "Descending",
-        "unwrappedColumns": false,
-        "wrapLogMessage": false
-      },
-      "pluginVersion": "12.4.1",
-      "targets": [
-        {
-          "direction": "backward",
-          "editorMode": "code",
-          "expr": "{job=\"syslog_knots\"} |= \"error\" |~ \"(?i)(disk|filesystem|I/O)\"",
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "disk problem knots",
       "type": "logs"
     },
     {
@@ -379,18 +379,20 @@
   ],
   "preload": false,
   "schemaVersion": 42,
-  "tags": [],
+  "tags": [
+    "Proxmox"
+  ],
   "templating": {
     "list": []
   },
   "time": {
-    "from": "now-3h",
+    "from": "now-6h",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "proxmox",
   "uid": "adfrk6h",
-  "version": 11,
+  "version": 13,
   "weekStart": ""
 }

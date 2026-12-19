@@ -2,7 +2,7 @@
 
 PostgreSQL operator for the Kubernetes cluster. Manages PostgreSQL as a native Kubernetes resource — pods, PVCs, services, and replication are all handled automatically by the operator.
 
-Manifests are managed in the [gitops](https://github.com/chtaube/gitops) repo under `platform/grafana`.
+Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo under `platform/grafana`.
 
 ## Stack
 

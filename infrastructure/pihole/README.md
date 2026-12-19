@@ -76,6 +76,7 @@ Recursive resolver — Pi-hole forwards all queries to Unbound instead of a publ
 | `config/dnsmasq.conf` | `/etc/pihole/dnsmasq.conf` | Auto-generated dnsmasq config |
 | `config/custom.list` | `/etc/pihole/custom.list` | Custom local DNS entries |
 | `config/unbound.conf` | `/etc/unbound/unbound.conf` | Unbound recursive resolver config |
+| `alloy/config.alloy` | `/etc/alloy/config.alloy` | Grafana Alloy: ships `auth.log` to Loki |
 
 ## WireGuard integration
 
@@ -83,4 +84,8 @@ WireGuard clients are configured to use Pi-hole's IP as their DNS server. This m
 - Ad blocking works on all devices even outside the home network
 - Local hostnames (`.home.arpa`, `.lan`) resolve correctly over VPN
 - All DNS traffic goes through Unbound — no leaks to public resolvers
+
+## Observability
+
+VM IP: `192.168.1.233`. Grafana Alloy (apt package) ships `/var/log/auth.log` to Loki since 2026-12-19, as `{job="authlog", host="pihole"}`. Failed SSH logins show up in the "ssh" panel of the Grafana `proxmox` dashboard together with the Nextcloud VM. See [`alloy/`](./alloy/README.md).
 

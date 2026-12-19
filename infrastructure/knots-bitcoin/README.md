@@ -1,6 +1,15 @@
-# Bitcoin Knots
+# Bitcoin Knots (retired)
 
-Bitcoin Knots full node with Electrs for personal wallet connection, running on Ubuntu VM in Proxmox.
+> **Retired. Proxmox VM 103 (`knots`, `192.168.1.151`) was destroyed on 2026-12-19 (`qm destroy 103`).** This folder is kept as history only. Nothing on the network uses it any more:
+>
+> - Bitcoin node: `apps/bitcoin-core` in the `gitops` repo, in the cluster (Bitcoin Core, not Knots). See the [Bitcoin Core init runbook](../../runbooks/bitcoin-core-kubernetes-init-knots-vm-migration.md).
+> - Electrum server: `apps/electrs` in the `gitops` repo. See the [electrs init runbook](../../runbooks/electrs-kubernetes-init-mempool-to-bitcoin-core-rpcauth.md).
+> - mempool has used the in-cluster node since 2026-12-14.
+> - Logs: bitcoind/electrs logs now come from the pods, collected by the Alloy DaemonSet (`{namespace="bitcoin-core", container="bitcoind"}`, `{namespace="electrs", container="electrs"}`). The `job="bitcoind"`, `job="electrs"`, `job="syslog_knots"` and `host="knots"` streams in Loki are old data and stop at the shutdown.
+>
+> The two passthrough disks listed below (Kingston SA400S37 960GB on `scsi1`, Crucial BX500 1TB on `scsi2`) are physical disks, so `qm destroy` does not erase them. **They are almost certainly the ~2 TB disk now passed through to VM 108 (`scsi3`) for bitcoin-core** (Longhorn disk `ssd-bitcoin`). Not yet confirmed on the host: don't wipe them. The VM's last Proxmox config is in [`config/proxmox-vm-103.conf`](./config/proxmox-vm-103.conf). See the [shutdown runbook](../../runbooks/knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md).
+
+Bitcoin Knots full node with Electrs for personal wallet connection, ran on an Ubuntu VM in Proxmox until 2026-12-19.
 
 ## Stack
 
@@ -93,4 +102,4 @@ auth = "mempool:<password>"        ← must match bitcoind's rpcuser/rpcpassword
 
 ## Observability
 
-Logs shipped to Loki via Grafana Alloy — see [`alloy/`](./alloy/README.md).
+Logs were shipped to Loki via Grafana Alloy until the VM was destroyed (2026-12-19). See [`alloy/`](./alloy/README.md).

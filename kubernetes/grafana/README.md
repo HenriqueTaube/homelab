@@ -1,6 +1,6 @@
 # Grafana
 
-Grafana running in the Kubernetes cluster on Talos OS. Manifests are managed in the [gitops](https://github.com/chtaube/gitops) repo.
+Grafana running in the Kubernetes cluster on Talos OS. Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo.
 
 ## Stack
 
@@ -34,6 +34,24 @@ Grafana uses PostgreSQL via CloudNativePG operator instead of the default SQLite
 
 | File | Description |
 |------|-------------|
-| `config/proxmox-1782525535186.json` | Proxmox node monitoring |
+| `config/proxmox.json` | `proxmox` dashboard (uid `adfrk6h`): Loki log panels for the Proxmox VMs and the cluster. Imported by hand (Dashboards > Import, overwrite). Panel list below |
 | `config/Global-1786058781827.json` | [dotdc/grafana-dashboards-kubernetes](https://github.com/dotdc/grafana-dashboards-kubernetes) — cluster-wide overview |
 | `config/Nodes-1786058801144.json` | [dotdc/grafana-dashboards-kubernetes](https://github.com/dotdc/grafana-dashboards-kubernetes) — per-node resource usage |
+
+### `proxmox` dashboard panels
+
+State after 2026-12-19 (Knots VM destroyed; bitcoind/electrs moved to the cluster). All panels use the `loki` datasource.
+
+| Panel | Query | Source |
+|-------|-------|--------|
+| Backup Longhorn | `{namespace="longhorn-system"} \|~ "Completed"` | cluster |
+| ssh | `{job="authlog", host=~"nextcloud\|pihole"} \|~ "(?i)invalid\|failed\|failure"` | Nextcloud `.224` + Pi-hole `.233` |
+| ultimo backup ok | `{job="borg"} \|= "ultimo backup"` | Nextcloud `.224` |
+| bitcoind | `{namespace="bitcoin-core", container="bitcoind"}` | cluster |
+| nextcloud warning | `{host="nextcloud"} \|= "warning"` | Nextcloud `.224` |
+| electrs | `{namespace="electrs", container="electrs"}` | cluster |
+| nextcloud errors | `{host="nextcloud"} \|= "error\|Error\|..."` | Nextcloud `.224`. **Broken:** `\|=` matches the literal text with the pipes, so it never matches. Fix: `\|~ "(?i)(error\|fatal\|exception\|fail)"` |
+| disk problem nextcloud | `{job="syslog"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | Nextcloud `.224` |
+| error borg | `{job="borg"} \|= "borg error"` | Nextcloud `.224` |
+
+Removed on 2026-12-19: "disk problem knots" (`{job="syslog_knots"}`). The "ssh" panel filters by `host` so the old Knots `authlog` lines don't show up. See the [runbook](../../runbooks/knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md).

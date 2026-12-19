@@ -1,6 +1,6 @@
 # Forgejo
 
-Self-hosted Git service and container registry. Manifests are managed in the [gitops](https://github.com/chtaube/gitops) repo under `apps/forgejo`.
+Self-hosted Git service and container registry. Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo under `apps/forgejo`.
 
 ## Stack
 
