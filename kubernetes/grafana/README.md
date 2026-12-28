@@ -40,7 +40,7 @@ Grafana uses PostgreSQL via CloudNativePG operator instead of the default SQLite
 
 ### `proxmox` dashboard panels
 
-State after 2026-12-19 (Knots VM destroyed; bitcoind/electrs moved to the cluster). All panels use the `loki` datasource.
+State on 2026-12-28 (dashboard version 15, exported from Grafana 12.4.1, plus the three query fixes below). All panels use the current Loki datasource (uid `dfkadlswcwf0gf`).
 
 | Panel | Query | Source |
 |-------|-------|--------|
@@ -50,8 +50,12 @@ State after 2026-12-19 (Knots VM destroyed; bitcoind/electrs moved to the cluste
 | bitcoind | `{namespace="bitcoin-core", container="bitcoind"}` | cluster |
 | nextcloud warning | `{host="nextcloud"} \|= "warning"` | Nextcloud `.224` |
 | electrs | `{namespace="electrs", container="electrs"}` | cluster |
-| nextcloud errors | `{host="nextcloud"} \|= "error\|Error\|..."` | Nextcloud `.224`. **Broken:** `\|=` matches the literal text with the pipes, so it never matches. Fix: `\|~ "(?i)(error\|fatal\|exception\|fail)"` |
-| disk problem nextcloud | `{job="syslog"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | Nextcloud `.224` |
+| nextcloud errors | `{host="nextcloud"} \|~ "(?i)(error\|fatal\|exception\|fail)"` | Nextcloud `.224` |
+| disk problem nextcloud | `{job="syslog", host="nextcloud"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | Nextcloud `.224` |
 | error borg | `{job="borg"} \|= "borg error"` | Nextcloud `.224` |
+
+Fixed in the repo JSON on 2026-12-28. **Not in Grafana until the JSON is re-imported** (Dashboards > Import, overwrite):
+- "nextcloud errors": the query was `|= "error|Error|..."`, which matches that literal text with the pipes, so it never matched. It is now a case-insensitive regex with `|~`. Its query also pointed to an old datasource (`efgwq9itpyio0d`); it now uses `dfkadlswcwf0gf` like the other panels.
+- "disk problem nextcloud": `{job="syslog"}` had no host filter, so it read syslog from every host; it now filters `host="nextcloud"`.
 
 Removed on 2026-12-19: "disk problem knots" (`{job="syslog_knots"}`). The "ssh" panel filters by `host` so the old Knots `authlog` lines don't show up. See the [runbook](../../runbooks/knots-vm-103-destroyed-alloy-logs-dashboard-pihole-ssh.md).

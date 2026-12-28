@@ -153,13 +153,15 @@ Without `--purge`, `qm destroy` also leaves VM 103 in any backup job that lists 
 | bitcoind | `{namespace="bitcoin-core", container="bitcoind"}` | cluster |
 | nextcloud warning | `{host="nextcloud"} \|= "warning"` | `.224` |
 | electrs | `{namespace="electrs", container="electrs"}` | cluster |
-| nextcloud errors | `{host="nextcloud"} \|= "error\|Error\|..."` | `.224`. **Broken, see below** |
-| disk problem nextcloud | `{job="syslog"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | `.224` |
+| nextcloud errors | `{host="nextcloud"} \|~ "(?i)(error\|fatal\|exception\|fail)"` | `.224`. Fixed 2026-12-28, see below |
+| disk problem nextcloud | `{job="syslog", host="nextcloud"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | `.224`. Host filter added 2026-12-28 |
 | error borg | `{job="borg"} \|= "borg error"` | `.224` |
 
 JSON: [`kubernetes/grafana/config/proxmox.json`](../kubernetes/grafana/config/proxmox.json). It replaces the old `proxmox-1782525535186.json` (version 11, no Backup Longhorn panel, Knots queries). To re-import: Dashboards > Import, paste the JSON, overwrite (same uid).
 
-**Bug found, not fixed:** "nextcloud errors" uses `|=`, which matches the literal text `error|Error|ERROR|...` with the pipes, so it never matches anything. The fix is a regex: `|~ "(?i)(error|fatal|exception|fail)"`.
+**Fixed on 2026-12-28 in the repo JSON (version 15), not yet re-imported into Grafana:**
+- "nextcloud errors" used `|=`, which matches the literal text `error|Error|ERROR|...` with the pipes, so it never matched anything. It is now `` |~ `(?i)(error|fatal|exception|fail)` ``. Its target also pointed to an old datasource (`efgwq9itpyio0d`); it now uses `dfkadlswcwf0gf`.
+- "disk problem nextcloud" read `{job="syslog"}` from every host; it now filters `host="nextcloud"`.
 
 ## Optional cluster Alloy changes (not applied)
 
@@ -245,7 +247,8 @@ All four must return lines.
 - [ ] **VM 103's disks** (Kingston `...7116`, Crucial BX500 `2411E89FFAF6`): confirm on the host that they are VM 108's `scsi3` (bitcoin-core), as the gitops Longhorn README says. Record the device here and in [`infrastructure/proxmox`](../infrastructure/proxmox/README.md).
 - [ ] **vzdump job:** check `/etc/pve/jobs.cfg`: remove `103` from `vmid`, and check whether the job is `enabled` at all (the repo copy says `enabled 0`). Old VM 103 backups on the pendrive are not removed by `qm destroy`; delete them when no longer wanted.
 - [ ] Re-copy the live Proxmox configs into `infrastructure/proxmox/config/` (`/etc/pve/jobs.cfg`, `/etc/pve/qemu-server/*.conf`, `/etc/fstab`): the repo copies are older than the 09-25, 09-30 and 12-10 fixes (fstab without `nofail`, 108 still with the failing ST500LM012, balloon and no `scsi3`).
-- [ ] **"nextcloud errors" panel:** change `|=` to `|~ "(?i)(error|fatal|exception|fail)"`, then re-export the JSON into `kubernetes/grafana/config/proxmox.json`.
+- [x] **"nextcloud errors" panel** (regex + datasource) and **"disk problem nextcloud"** (host filter): fixed in `kubernetes/grafana/config/proxmox.json` on 2026-12-28.
+- [ ] **Re-import `proxmox.json` into Grafana** (Dashboards > Import, overwrite) so the two fixed panels go live, and check that "nextcloud errors" now shows lines.
 - [x] **gitops `apps/mempool`:** `service-knots.yaml` / `endpoints-knots.yaml` (pointing to `192.168.1.151`). **Already done** on 2026-12-16 in gitops `51b3827` ("move secret mempool-db for overlays and remove knots files").
 - [ ] **gitops `docs/troubleshooting/loki.md`:** still says "External VMs (like the Bitcoin node)". The external Alloy VMs are now Nextcloud (`.224`) and Pi-hole (`.233`).
 - [ ] **Cluster Alloy:** decide on the optional `alloy-values.yaml` (`app` label + per-node filter), and on the 3x `kubernetes_events`. If applied, update [`kubernetes/alloy`](../kubernetes/alloy/README.md) and `install/alloy-values.yaml`.

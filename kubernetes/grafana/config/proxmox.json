@@ -285,11 +285,11 @@
         {
           "datasource": {
             "type": "loki",
-            "uid": "efgwq9itpyio0d"
+            "uid": "dfkadlswcwf0gf"
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "{host=\"nextcloud\"} |= `error|Error|ERROR|Fatal|FATAL|fatal|Exception|exception|fail|Fail|failed|Failed`",
+          "expr": "{host=\"nextcloud\"} |~ `(?i)(error|fatal|exception|fail)`",
           "legendFormat": "",
           "queryType": "range",
           "refId": "A"
@@ -329,7 +329,7 @@
         {
           "direction": "backward",
           "editorMode": "code",
-          "expr": "{job=\"syslog\"} |= \"error\" |~ \"(?i)(disk|filesystem|I/O)\"",
+          "expr": "{job=\"syslog\", host=\"nextcloud\"} |= \"error\" |~ \"(?i)(disk|filesystem|I/O)\"",
           "queryType": "range",
           "refId": "A"
         }
@@ -386,13 +386,13 @@
     "list": []
   },
   "time": {
-    "from": "now-6h",
+    "from": "now-7h",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "proxmox",
   "uid": "adfrk6h",
-  "version": 13,
+  "version": 15,
   "weekStart": ""
 }
