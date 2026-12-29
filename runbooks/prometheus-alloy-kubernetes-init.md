@@ -77,6 +77,8 @@ Picks, in order:
 
 Import each via Grafana → **Dashboards → New → Import**, pasting the JSON, Prometheus datasource selected.
 
+> **Update 2026-12-28:** Global and Nodes are now provisioned from gitops (`platform/grafana/overlays/homelab/dashboards/`), not imported by hand. See [the automated updates project runbook](./project-automated-updates-n8n-flux.md).
+
 **Imported: Global and Nodes.** Exported JSON copies saved for reference at [`kubernetes/grafana/config/Global-1786058781827.json`](../kubernetes/grafana/config/Global-1786058781827.json) and [`kubernetes/grafana/config/Nodes-1786058801144.json`](../kubernetes/grafana/config/Nodes-1786058801144.json), same pattern as the existing `proxmox-1782525535186.json`. **Decided to stop here** — Namespaces, Pods, and Node Exporter Full were on the original picks list but skipped on purpose: stated preference is a minimalist set, and Global + Nodes already cover cluster and per-node health at a glance.
 
 Also skipped, same reasoning: a dedicated Alloy dashboard (would've needed its own `ServiceMonitor` for Alloy's `:12345/metrics` plus importing its "mixin" dashboards from the `grafana/alloy` repo) and the etcd-health stretch goal (blocked on Talos exposing etcd differently than kubeadm anyway). Both still possible later if wanted, just not pursued now.

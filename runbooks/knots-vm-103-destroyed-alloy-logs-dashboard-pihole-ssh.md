@@ -21,7 +21,7 @@ Running on Proxmox after this: VM 102 `nextcloud` (`.224`), VM 104 `pihole` (`.2
 | Item | Value |
 |---|---|
 | Loki | `platform/loki`, 3.7.0, in-cluster `http://loki.loki.svc.cluster.local:3100`, LAN `http://192.168.1.192:3100` (MetalLB) |
-| Grafana | 12.4.1, dashboard `proxmox` (uid `adfrk6h`), imported by hand (Dashboards > Import) |
+| Grafana | 12.4.1, dashboard `proxmox` (uid `adfrk6h`), imported by hand (Dashboards > Import). Provisioned from gitops since 2026-12-28 |
 | Cluster Alloy | DaemonSet in ns `alloy`, chart `grafana/alloy` (1.17.0), Alloy v1.23.0. **Manual Helm install, not in gitops** |
 | Prometheus | `kube-prometheus-stack`, also a manual Helm install |
 | Nextcloud VM | Proxmox VM 102, `192.168.1.224`, Alloy (apt): nextcloud, apache, borg, syslog, auth.log |
@@ -157,9 +157,9 @@ Without `--purge`, `qm destroy` also leaves VM 103 in any backup job that lists 
 | disk problem nextcloud | `{job="syslog", host="nextcloud"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | `.224`. Host filter added 2026-12-28 |
 | error borg | `{job="borg"} \|= "borg error"` | `.224` |
 
-JSON: [`kubernetes/grafana/config/proxmox.json`](../kubernetes/grafana/config/proxmox.json). It replaces the old `proxmox-1782525535186.json` (version 11, no Backup Longhorn panel, Knots queries). To re-import: Dashboards > Import, paste the JSON, overwrite (same uid).
+JSON: [`kubernetes/grafana/config/proxmox.json`](../kubernetes/grafana/config/proxmox.json). It replaces the old `proxmox-1782525535186.json` (version 11, no Backup Longhorn panel, Knots queries). Since 2026-12-28 the dashboard is provisioned from gitops (`platform/grafana/overlays/homelab/dashboards/proxmox.json`), so it's no longer imported by hand. See [the automated updates project runbook](./project-automated-updates-n8n-flux.md#how-to-change-a-grafana-dashboard).
 
-**Fixed on 2026-12-28 in the repo JSON (version 15), not yet re-imported into Grafana:**
+**Fixed on 2026-12-28 in the repo JSON (version 15, homelab `ce26b19`), live through gitops provisioning (`5bf8e10`):**
 - "nextcloud errors" used `|=`, which matches the literal text `error|Error|ERROR|...` with the pipes, so it never matched anything. It is now `` |~ `(?i)(error|fatal|exception|fail)` ``. Its target also pointed to an old datasource (`efgwq9itpyio0d`); it now uses `dfkadlswcwf0gf`.
 - "disk problem nextcloud" read `{job="syslog"}` from every host; it now filters `host="nextcloud"`.
 
@@ -248,7 +248,7 @@ All four must return lines.
 - [ ] **vzdump job:** check `/etc/pve/jobs.cfg`: remove `103` from `vmid`, and check whether the job is `enabled` at all (the repo copy says `enabled 0`). Old VM 103 backups on the pendrive are not removed by `qm destroy`; delete them when no longer wanted.
 - [ ] Re-copy the live Proxmox configs into `infrastructure/proxmox/config/` (`/etc/pve/jobs.cfg`, `/etc/pve/qemu-server/*.conf`, `/etc/fstab`): the repo copies are older than the 09-25, 09-30 and 12-10 fixes (fstab without `nofail`, 108 still with the failing ST500LM012, balloon and no `scsi3`).
 - [x] **"nextcloud errors" panel** (regex + datasource) and **"disk problem nextcloud"** (host filter): fixed in `kubernetes/grafana/config/proxmox.json` on 2026-12-28.
-- [ ] **Re-import `proxmox.json` into Grafana** (Dashboards > Import, overwrite) so the two fixed panels go live, and check that "nextcloud errors" now shows lines.
+- [ ] Check that "nextcloud errors" now shows lines (the fix went live through gitops provisioning, `5bf8e10`; no re-import needed).
 - [x] **gitops `apps/mempool`:** `service-knots.yaml` / `endpoints-knots.yaml` (pointing to `192.168.1.151`). **Already done** on 2026-12-16 in gitops `51b3827` ("move secret mempool-db for overlays and remove knots files").
 - [ ] **gitops `docs/troubleshooting/loki.md`:** still says "External VMs (like the Bitcoin node)". The external Alloy VMs are now Nextcloud (`.224`) and Pi-hole (`.233`).
 - [ ] **Cluster Alloy:** decide on the optional `alloy-values.yaml` (`app` label + per-node filter), and on the 3x `kubernetes_events`. If applied, update [`kubernetes/alloy`](../kubernetes/alloy/README.md) and `install/alloy-values.yaml`.

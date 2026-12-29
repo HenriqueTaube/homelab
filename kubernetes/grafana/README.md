@@ -27,14 +27,23 @@ Grafana uses PostgreSQL via CloudNativePG operator instead of the default SQLite
 
 | Name | Type | URL |
 |------|------|-----|
-| loki | loki | `http://loki.loki.svc.cluster.local:3100` |
-| prometheus | prometheus | `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090` |
+| loki (uid `dfkadlswcwf0gf`, default) | loki | `http://loki.loki.svc.cluster.local:3100` |
+| prometheus (uid `efub09opyu60wc`) | prometheus | `http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090` |
+
+Provisioned from gitops `configmap-datasources.yaml` since 2026-12-28, read-only in the UI. Keep the uids: every dashboard panel references them.
+
+Grafana 12 stores dashboards in the `resource` table (unified storage), not in `dashboard`, which is empty. Query in the [runbook](../../runbooks/project-automated-updates-n8n-flux.md#grafana-12-stores-dashboards-in-resource-not-dashboard). Before an upgrade, take a `pg_dump` (same runbook): a new version migrates the schema.
 
 ## Dashboards
 
+Since 2026-12-28 (gitops `5bf8e10`), datasources and dashboards are **provisioned from the gitops repo** (`platform/grafana/overlays/homelab/`): the datasources from a ConfigMap, the dashboards from `dashboards/*.json` through a `configMapGenerator`. Changes saved in the Grafana UI are not kept (`allowUiUpdates: false`), and importing by hand is no longer the way to update them.
+
+The files below are the documentation and backup copies. The gitops copies have other names (`proxmox.json`, `kubernetes-views-global.json`, `kubernetes-views-nodes.json`) and were copied from here at commit `ce26b19`. To change a dashboard: edit in Grafana, export the JSON, update it here, copy it to gitops `dashboards/`, push. Full steps in the [runbook](../../runbooks/project-automated-updates-n8n-flux.md#how-to-change-a-grafana-dashboard).
+
+
 | File | Description |
 |------|-------------|
-| `config/proxmox.json` | `proxmox` dashboard (uid `adfrk6h`): Loki log panels for the Proxmox VMs and the cluster. Imported by hand (Dashboards > Import, overwrite). Panel list below |
+| `config/proxmox.json` | `proxmox` dashboard (uid `adfrk6h`): Loki log panels for the Proxmox VMs and the cluster. Panel list below |
 | `config/Global-1786058781827.json` | [dotdc/grafana-dashboards-kubernetes](https://github.com/dotdc/grafana-dashboards-kubernetes) — cluster-wide overview |
 | `config/Nodes-1786058801144.json` | [dotdc/grafana-dashboards-kubernetes](https://github.com/dotdc/grafana-dashboards-kubernetes) — per-node resource usage |
 
@@ -54,7 +63,7 @@ State on 2026-12-28 (dashboard version 15, exported from Grafana 12.4.1, plus th
 | disk problem nextcloud | `{job="syslog", host="nextcloud"} \|= "error" \|~ "(?i)(disk\|filesystem\|I/O)"` | Nextcloud `.224` |
 | error borg | `{job="borg"} \|= "borg error"` | Nextcloud `.224` |
 
-Fixed in the repo JSON on 2026-12-28. **Not in Grafana until the JSON is re-imported** (Dashboards > Import, overwrite):
+Fixed on 2026-12-28 (homelab `ce26b19`), live in Grafana through provisioning since gitops `5bf8e10`:
 - "nextcloud errors": the query was `|= "error|Error|..."`, which matches that literal text with the pipes, so it never matched. It is now a case-insensitive regex with `|~`. Its query also pointed to an old datasource (`efgwq9itpyio0d`); it now uses `dfkadlswcwf0gf` like the other panels.
 - "disk problem nextcloud": `{job="syslog"}` had no host filter, so it read syslog from every host; it now filters `host="nextcloud"`.
 
