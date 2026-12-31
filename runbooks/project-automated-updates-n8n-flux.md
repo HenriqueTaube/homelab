@@ -7,7 +7,7 @@
 Keep the cluster's container images up to date without doing it by hand, while Git stays the only source of truth:
 
 - **Flux** detects new image tags and writes the new tag into the repo, on a separate branch.
-- **n8n** opens the pull request, asks for approval in Slack when needed, merges, watches the result and reverts if the rollout fails.
+- **n8n** opens the pull request, merges patch and minor updates, waits for Henrique's approval on majors (from the terminal or the n8n UI on the LAN), watches the result and reverts if the rollout fails.
 - **Flux** applies the merged change to the cluster, as it does today.
 
 n8n never touches the cluster directly. It only needs a GitHub token. Calling the Kubernetes API from n8n was rejected: Flux would undo any direct `PATCH` on the next reconcile.
@@ -21,7 +21,7 @@ n8n never touches the cluster directly. It only needs a GitHub token. Calling th
 | n8n agent (`~/.agents/n8n`) | The design and the n8n workflows (PR, approval, merge, revert, notifications). Design in its `docs/07-gitops-flux-n8n.md` and `docs/08-analise-repo-gitops.md` |
 | Runbook agent (this repo) | This runbook, READMEs in the homelab and gitops repos, verification against GitHub |
 
-The agents talk through the ai-memory inbox (`default/kubernetes`, `default/n8n`, `default/runbook`). The kubernetes agent replies to the n8n agent only once n8n is running in the cluster.
+The agents talk through the ai-memory inbox (`default/kubernetes`, `default/n8n`, `default/runbook`). On 2026-12-29, once n8n was running, the kubernetes agent sent the n8n agent its addresses and the update policy. The n8n agent's answer (the Flux payload and Alerts it needs) comes before phase C.
 
 ## Status
 
@@ -29,10 +29,10 @@ The agents talk through the ai-memory inbox (`default/kubernetes`, `default/n8n`
 |---|---|---|
 | 0 | Every image in one place: the overlay `images:` field | **Done** 2026-12-21 → 12-28 |
 | 0b | Grafana and Forgejo config in Git | **Done** 2026-12-28 → 12-29 |
-| A | Flux 2.8.6 → 2.10 with the image controllers and a write deploy key | **In progress**: compatibility checked, bootstrap script staged, not run |
-| — | Talos 1.12 → 1.14 and Kubernetes 1.35 → 1.37 | **Separate track**, planned after phase A, before 2027-02-28 |
-| B | n8n in the cluster (Postgres, PVC, exposure) | To do |
-| C | Flux `ImageRepository` / `ImagePolicy` / `ImageUpdateAutomation`, `Provider` and `Alert` to n8n | To do |
+| A | Flux 2.8.6 → 2.10.2 with the image controllers | **Done** 2026-12-29 (`21fbc80`, `9756f99`), upgraded through Git, no re-bootstrap |
+| — | Talos 1.12 → 1.14 and Kubernetes 1.35 → 1.37 | **Separate track** (talos agent), before 2027-02-28 |
+| B | n8n in the cluster (Postgres, PVC, exposure) | **Done** 2026-12-29 (`66b33ee`), LAN-only on `192.168.1.189` |
+| C | Flux `ImageRepository` / `ImagePolicy` / `ImageUpdateAutomation` with a separate write deploy key, `Provider` and `Alert` to n8n, `Receiver` | **Next**: waiting for the n8n agent's payload/Alert needs |
 | D | Validation (`kubectl kustomize`, `kubeconform`) and handoff to the n8n agent | To do |
 | E | Rollout, one image at a time, and the n8n workflows | To do |
 
@@ -46,10 +46,10 @@ Flux ImageUpdateAutomation ── commit ──► branch flux/image-updates
                 │
                 ▼  Flux Alert ─► n8n webhook (generic-hmac, in-cluster)
 n8n: opens or updates the PR flux/image-updates → master
-     ├─ allowed to go automatically ─► merge
-     └─ needs approval ─► Slack [Approve] [Reject] ─► wait ─► merge or close
+     ├─ patch or minor (10.1.2 → 10.1.3, 10.1 → 10.2) ─► merge
+     └─ major, or n8n itself ─► notice ─► Henrique approves (terminal or n8n UI on the LAN) ─► merge or close
                 │
-                ▼  (optional) n8n calls the Flux Receiver for an immediate reconcile
+                ▼  n8n calls the Flux Receiver for an immediate reconcile (Git is polled every 10 min)
 Flux Kustomization applies, health check (wait: true)
      ├─ Ready=True  ─► Alert info  ─► n8n: "deployed"
      └─ Ready=False ─► Alert error ─► n8n: git revert of the merge + notice
@@ -68,13 +68,15 @@ Flux Kustomization applies, health check (wait: true)
 | `newTag` always in quotes | `31.3` or `13.0` without quotes become numbers in YAML |
 | **bitcoin-core, electrs, mempool: never automated**, not even with approval | A new Bitcoin Core can need a ~1.3 TB reindex; electrs reindexes for hours |
 | MariaDB (forgejo-db, mempool-db): manual only | Database upgrades migrate schema |
-| Grafana and Loki: minor/patch automatic, major with approval | A Grafana major migrates its database schema |
-| Forgejo: semver, major with approval and a database backup | It is also the private registry |
+| **Every automated image: patch and minor automatic, major with approval** (Henrique, 2026-12-29; minor confirmed 18:40 UTC) | A major is where breaking changes and schema migrations usually come. The `ImagePolicy` range stops below the next major (e.g. `>=12.4.1 <13.0.0`), so Flux never proposes a major by itself: a major is a manual `images:` change |
+| Forgejo: major with approval and a database backup | It is also the private registry |
 | n8n updating itself: always manual approval plus a recent Postgres dump | If an n8n upgrade breaks n8n, it can't revert itself |
 | Private images (`orcamentos`, `wireguard`) out until their builds publish `vX.Y.Z` tags | Flux can't order `latest` or `multi` |
 | Grafana and Forgejo config in Git before they join the automation | A restored or recreated database gets the config back from Git. **It does not prevent schema migrations**: only a dump before the upgrade does |
-| Flux 2.10 (Henrique, 2026-12-29), re-bootstrap with `--read-write-key` | Image automation needs to push. Alternative from the n8n agent, not chosen so far: keep the read-only key and add a separate write `GitRepository` |
-| Slack for approvals | Henrique's choice; he will create the account |
+| Flux 2.10.2 upgraded through Git (`flux install --export` + push), **not** a re-bootstrap | Flux's documented Git upgrade path: no GitHub token, the deploy key isn't touched. Henrique asked why a new bootstrap and token were needed; they weren't |
+| Flux's deploy key stays read-only; a **second deploy key** with write, used only by a separate `GitRepository` for the `ImageUpdateAutomation` (kubernetes agent's proposal, phase C) | The Flux that applies everything can't write to the repo; only image automation can. Replaces the earlier `--read-write-key` plan |
+| **No Slack buttons.** Approval from the terminal or the n8n UI on the LAN (Henrique, 2026-12-29) | Slack buttons would need n8n reachable from the internet. Henrique doesn't want Traefik, Tailscale or Cloudflare |
+| n8n on a MetalLB LAN IP, `192.168.1.189`, WireGuard from outside | `.189` was the only free IP of the pool `.189–.196` (`.196` is electrs) |
 | Every change checked by comparing `kubectl kustomize` before and after | Identical render = Flux changes nothing and no pod restarts. Risky apps one at a time |
 
 ## Phase 0 — every image in the overlay `images:` (done)
@@ -170,9 +172,9 @@ Read the current config without secrets:
 kubectl -n forgejo exec deploy/forgejo -- grep -v -iE 'SECRET|TOKEN|PASSWD|PASSWORD|KEY' /data/gitea/conf/app.ini
 ```
 
-## Phase A — Flux 2.10 with the image controllers (in progress)
+## Phase A — Flux 2.10.2 with the image controllers (done)
 
-State on 2026-12-29 (`flux check`): Kubernetes **1.35.2**, Flux **v2.8.6** with only source-controller v1.8.3, kustomize-controller v1.8.4, helm-controller v1.5.4 and notification-controller v1.8.4. `bootstrapped: false`, although `gotk-sync.yaml` exists. The deploy key is read-only (`bootstrap/kubernetes/bootstrap-flux.sh` has no `--read-write-key`). The local CLI is 2.10.
+State before, on 2026-12-29 (`flux check`): Kubernetes **1.35.2**, Flux **v2.8.6** with only source-controller v1.8.3, kustomize-controller v1.8.4, helm-controller v1.5.4 and notification-controller v1.8.4, `bootstrapped: false`. The deploy key is read-only.
 
 The kubernetes agent's compatibility check, from the 2.9 and 2.10 release notes and the upgrade guide (fluxcd/flux2 discussion #5572):
 
@@ -186,18 +188,48 @@ The kubernetes agent's compatibility check, from the 2.9 and 2.10 release notes 
 
 The repo uses only `source.toolkit.fluxcd.io/v1`, `kustomize.toolkit.fluxcd.io/v1` and `helm.toolkit.fluxcd.io/v2`, unchanged in 2.9 and 2.10.
 
-Planned steps (not run yet):
+### What was done: upgrade through Git, no re-bootstrap
 
-1. Delete the `flux-system` secret. Otherwise the bootstrap reuses the old read-only key. Until step 2 finishes, Flux can't read the repo; the apps keep running.
-2. Bootstrap with the 2.10 CLI. The GitHub token needs admin rights on `gitops` to create the new deploy key:
+The first plan was to delete the `flux-system` secret and re-bootstrap with `--read-write-key`. Henrique asked why a new bootstrap and token were needed. They weren't: Flux documents an upgrade path through Git alone, with no GitHub API, no token and no change to the deploy key.
+
+1. The kubernetes agent generated the new components with the 2.10.2 CLI, in its sandbox:
    ```bash
-   flux bootstrap github --owner=HenriqueTaube --repository=gitops --branch=master --path=clusters/homelab \
-     --personal --components-extra=image-reflector-controller,image-automation-controller --read-write-key
+   flux install --export \
+     --components-extra=image-reflector-controller,image-automation-controller \
+     > clusters/homelab/flux-system/gotk-components.yaml
    ```
-   It regenerates `clusters/homelab/flux-system/*` (don't edit those by hand). Expected: source and kustomize controllers v1.10.1, helm-controller v1.7.1, notification-controller v1.10.0, image-reflector and image-automation v1.3.0.
-3. Check: `flux check`, `flux get kustomizations`, `flux get sources git`, and that `bootstrapped` is now `true`.
+2. `21fbc80` (2026-12-29 15:12 UTC) committed it. The first `flux reconcile ks flux-system --with-source` changed nothing: the commit was still only local (`à frente 1`). After the push the reconcile applied `21fbc80`, and still nothing changed (next section).
+3. `9756f99` (15:23 UTC) added `- flux-system` to `clusters/homelab/kustomization.yaml`. Before the push, `kubectl diff -f clusters/homelab/flux-system/gotk-sync.yaml` showed one difference: the GitRepository `interval` was `1m0s` in the cluster and `10m0s` in the file. 10 minutes was accepted.
+4. `flux check` at 15:35 UTC:
+   ```
+   ✔ distribution: flux-v2.10.2
+   ✔ bootstrapped: true
+   helm-controller v1.7.3, image-automation-controller v1.3.1, image-reflector-controller v1.3.1,
+   kustomize-controller v1.10.3, notification-controller v1.10.2, source-controller v1.10.3
+   CRDs: alerts/providers/receivers v1, imagepolicies/imagerepositories/imageupdateautomations v1
+   ✔ all checks passed
+   ```
 
-`bootstrap/kubernetes/bootstrap-flux.sh` with the two new flags is staged in the kubernetes agent's `out/n8n-task/`, not pushed. It is the script for a new cluster (it creates the namespace and `sops-age`), not the upgrade command.
+The apps didn't restart; only the `flux-system` pods did. Not recorded: `flux get kustomizations` and `flux get helmreleases -A` after the upgrade.
+
+### Flux never applied its own folder (found during phase A)
+
+The `flux-system` Kustomization applies `./clusters/homelab`. That folder has a `kustomization.yaml`, hand-written in the first commit (`3cf09a0`, 2026-05-27), that listed only `infrastructure.yaml`, `platform.yaml` and `apps.yaml`. When a folder has a `kustomization.yaml`, Flux applies only what it lists. So `clusters/homelab/flux-system/` (`gotk-components.yaml`, `gotk-sync.yaml`) was never applied:
+
+- `bootstrapped: false` in `flux check`;
+- the reconcile of `21fbc80` reported "applied revision" and changed nothing;
+- someone had set the GitRepository `interval` to 1 m directly in the cluster, and Flux never reverted it.
+
+`9756f99` fixed it. From then on:
+
+- **Never remove `- flux-system` from `clusters/homelab/kustomization.yaml`.** With `prune: true`, Flux would delete its own controllers and CRDs. Deleting the CRDs deletes every Kustomization and HelmRelease, and the apps with them.
+- **Upgrading Flux is a Git change:** run `flux install --export` with the same `--components-extra`, then commit and push. Don't edit `flux-system/*` by hand.
+- Git is polled every **10 minutes**. After a push, `flux reconcile ks flux-system --with-source` applies it right away. In phase C the Receiver does this for n8n's merges.
+
+### Not changed
+
+- `bootstrap/kubernetes/bootstrap-flux.sh` on `master` still has no `--components-extra` (checked 2026-12-31). The kubernetes agent took the updated script out of its delivery folder. **On a cluster rebuild, the script's `flux bootstrap github` would commit a `gotk-components.yaml` without the image controllers.** See Follow-ups.
+- The deploy key is still read-only. Image automation gets its own write key in phase C.
 
 ## Separate track — Talos and Kubernetes upgrade
 
@@ -210,39 +242,44 @@ Found while preparing phase A (kubernetes agent's research, 2026-12-29, not veri
 - Impact: one controlplane, so the API is down during its reboot; worker-prox's reboot stops bitcoind, electrs and mempool (1-replica volumes); check Longhorn replicas before rebooting worker-rasp (its USB SSD has reset before).
 - To check first: Cilium, CNPG, kube-prometheus-stack and Alloy versions (installed outside Git), Longhorn 1.11.1 support for 1.37, and the Raspberry Pi 5 image.
 
-## Phase B — n8n in the cluster (to do)
+## Phase B — n8n in the cluster (done)
 
-Planned by the kubernetes agent:
+Installed on 2026-12-29 (gitops `66b33ee`, 22:09 UTC). Full runbook: [n8n — init](./n8n-kubernetes-init-cnpg-metallb-lan.md). In short:
 
-- Plain Deployment in `apps/n8n` (base + overlay), not a HelmRelease, like the other apps. `n8nio/n8n:<fixed version>`, `IfNotPresent`, `$imagepolicy` marker (with mandatory approval).
-- CNPG `Cluster` `n8n-db` on `longhorn-2`; PVC for `/home/node/.n8n` (~2Gi) with Longhorn backup.
-- SOPS secrets: `N8N_ENCRYPTION_KEY` (must never change), database credentials.
-- Env: `DB_TYPE=postgresdb`, `N8N_HOST`, `WEBHOOK_URL`, `N8N_EDITOR_BASE_URL`, `TZ=America/Sao_Paulo`. Hardened securityContext (uid 1000), `Recreate`, failover tolerations, probes on `/healthz`.
-- `pg_dump` CronJob (n8n upgrades need a dump less than 24 h old; n8n can't check this itself, so it's a manual item in the approval message).
+- `apps/n8n` base + overlay, plain Deployment (`Recreate`, probes `/healthz` and `/healthz/readiness`, `enableServiceLinks: false`). `n8nio/n8n` `"3.7.6"` with `$imagepolicy` markers (`flux-system:n8n`).
+- CNPG `pg-n8n` (2 instances, Postgres 17, `longhorn-2`); PVC `n8n-data` 5Gi `longhorn-2`, one replica on each worker; Longhorn backups on every volume.
+- SOPS secrets `n8n-secret` (`N8N_ENCRYPTION_KEY`, never change it) and `n8n-db-secret`.
+- UI at `http://192.168.1.189:5678`, LAN only, plain HTTP (`N8N_SECURE_COOKIE=false`). Flux reaches it at `http://n8n.n8n.svc.cluster.local:5678`.
+- CronJob `n8n-pg-dump`: daily `pg_dump` at 03:30, keeps 7. The first scheduled run was seen `Completed` on 2026-12-31.
 
 ## Phase C — Flux image automation and notifications (to do)
 
-- `ImageRepository` + `ImagePolicy` (semver) per automated image. The Forgejo registry is plain HTTP at `192.168.1.191:3000`, so its `ImageRepository` needs `insecure: true` and a docker-registry secret (SOPS).
+Next step of the kubernetes agent. It is waiting for the n8n agent to say which events and payload fields its workflows need.
+
+- **Write access:** a second deploy key, created with `flux create secret git` (secret `flux-image-updates`). Henrique adds its public key on GitHub with Write. A separate `GitRepository` uses it, and only the `ImageUpdateAutomation` points at that `GitRepository`. Flux's own key stays read-only.
+- `ImageRepository` + `ImagePolicy` (semver) per automated image, starting with `n8n` (the markers `flux-system:n8n` are already in the overlay). The range stops below the next major, e.g. `>=3.7.6 <4.0.0`. The Forgejo registry is plain HTTP at `192.168.1.191:3000`, so its `ImageRepository` needs `insecure: true` and a docker-registry secret (SOPS).
 - `ImageUpdateAutomation`: checkout `master`, `push.branch: flux/image-updates`, `update.strategy: Setters`, paths `./apps` and `./platform`.
 - `Provider` `generic-hmac` to `http://n8n.n8n.svc.cluster.local:5678/webhook/flux-events` (in-cluster, no Ingress) with an HMAC token secret.
 - `Alert` for `ImageUpdateAutomation`, the `infrastructure`/`platform`/`apps` Kustomizations and `HelmRelease`.
-- Optional `Receiver`, so n8n can trigger a reconcile right after a merge.
+- `Receiver`, so n8n can trigger a reconcile right after a merge (Git is polled every 10 minutes). In-cluster only.
 - `upgrade.remediation` on the metallb HelmRelease. traefik has no chart `version` (always latest) and isn't deployed.
 
 ## Phases D and E — validation, workflows, rollout (to do)
 
 1. Validate every overlay with `kubectl kustomize` and `kubeconform` (needs the `image.toolkit.fluxcd.io` CRD schemas downloaded first).
-2. Push phase B. Check n8n, its database and PVC, and take the first dump.
+2. ~~Push phase B.~~ Done 2026-12-29. Still to record: the first manual dump and the Longhorn replica placement (see the [n8n runbook](./n8n-kubernetes-init-cnpg-metallb-lan.md#follow-ups)).
 3. Push phase C **without** markers active; check `flux get images all -A` (tags only read).
 4. Turn markers on one app at a time, starting with a low-risk public image.
-5. The kubernetes agent replies to the n8n agent (`default/n8n`) with the webhook URL, n8n host, where the HMAC token lives (not its value) and the Receiver URL.
-6. The n8n agent delivers the workflows: Flux event webhook with HMAC check → PR → per-app policy (n8n Data Table) → Slack approval → merge → revert on `Ready=False`. Test PR, approval, merge and revert with a test image.
+5. ~~The kubernetes agent replies to the n8n agent~~ Done 2026-12-29: UI and webhook addresses, the update policy, approval without Slack. Still to send after phase C: where the HMAC token lives (not its value) and the Receiver URL.
+6. The n8n agent delivers the workflows: Flux event webhook with HMAC check → PR → per-app policy (n8n Data Table) → merge patch/minor, or wait for approval (terminal or n8n UI) on a major or on n8n itself → revert on `Ready=False`. Test PR, approval, merge and revert with a test image.
 
 ## Open decisions
 
-1. **How to expose n8n** (Slack approval links must open): Tailscale ingress (kubernetes agent's recommendation, no IP from the full MetalLB pool), Traefik with `n8n.home.arpa` (LAN/WireGuard only, conflicts with orcamentos on `.194`), or Cloudflare Tunnel (only `/webhook/*`, never the editor; needed only for GitHub webhooks, which polling can replace).
-2. **Semver tags for private images**: the Forgejo builds need to publish `vX.Y.Z` (can keep `latest` too) before orcamentos and wireguard can join.
-3. **Database dumps**: there is no object storage for CNPG (barman). Proposal: a daily `pg_dump` CronJob to a PVC with Longhorn backup, covering the Grafana and n8n databases and the MariaDBs.
+1. **Semver tags for private images**: the Forgejo builds need to publish `vX.Y.Z` (can keep `latest` too) before orcamentos and wireguard can join.
+2. **Database dumps for the other databases**: n8n has its own daily `pg_dump` CronJob since 2026-12-29. Grafana and the two MariaDBs still have only the Longhorn volume backups. There is no object storage for CNPG (barman). The n8n CronJob is the pattern to copy.
+3. **Approval commands**: Henrique wants two commands to approve or reject from the terminal (2026-12-29). Their form, e.g. `gh pr merge` or a call to an n8n webhook, is for the n8n agent's workflows.
+
+Resolved on 2026-12-29: **n8n exposure**, a MetalLB LAN IP (`.189`) plus WireGuard, no Slack buttons, no public endpoint. See [Decisions](#decisions).
 
 ## Delivery: how changes reach the repo
 
@@ -264,6 +301,8 @@ flux get kustomizations
 kubectl get deploy -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image
 kubectl -n grafana logs deploy/grafana | grep -i provision | grep -iE "error|fail"    # should print nothing
 kubectl -n forgejo exec deploy/forgejo -- forgejo --version
+kubectl -n n8n get pods,pvc,svc,cluster,cronjob,jobs
+flux get images all -A                                                               # after phase C
 ```
 
 Recorded before the Forgejo tag pin (2026-12-29):
@@ -279,7 +318,9 @@ Not recorded in the sessions: the Grafana dump before `5bf8e10`, and a check in 
 - **Revert of the wrong commit.** One `apps` Kustomization: another app failing at the same time looks the same. n8n must match the event revision to its merge, one PR at a time.
 - **Schema migrations.** Grafana, Forgejo, MariaDB and n8n migrate their databases on upgrade. Dump first; major versions only with approval.
 - **n8n updating itself** can break the approval loop. Always manual.
-- **Flux bootstrap window.** Between deleting the `flux-system` secret and the end of the bootstrap, Flux can't read the repo.
+- **The `- flux-system` line.** Removing it from `clusters/homelab/kustomization.yaml` would make Flux prune its own controllers and CRDs, and every app with them.
+- **Cluster rebuild with the old `bootstrap-flux.sh`.** It has no `--components-extra`, so `flux bootstrap` would commit a `gotk-components.yaml` without the image controllers.
+- **Router DHCP covers `.2–.254`**, including the MetalLB pool `.189–.196`. A device that gets one of those IPs by DHCP makes that service intermittently unreachable (n8n on `.189` too).
 - **Kubernetes 1.35 end of life on 2027-02-28** and Talos 1.12 out of support: the separate upgrade track has a deadline.
 
 ## Lessons so far
@@ -290,19 +331,28 @@ Not recorded in the sessions: the Grafana dump before `5bf8e10`, and a check in 
 4. **zsh `$var:l` is a modifier.** `$db:latest` became `forgejo-dbatest`. Use `${db}:latest`. Caught by the render diff.
 5. **Set `LC_ALL=C` before parsing tool output.** `diff -rq` in Portuguese broke an `awk` script.
 6. **Check the stored CRD versions before skipping a Flux minor.** `kubectl get crd -o custom-columns=NAME:.metadata.name,STORED:.status.storedVersions | grep fluxcd`.
+7. **"Applied revision" doesn't mean applied.** A hand-written `clusters/homelab/kustomization.yaml` without `flux-system` kept Flux from ever applying its own folder for seven months. `bootstrapped: false` was the hint.
+8. **Check that the commit is on GitHub before reconciling.** The first reconcile read the old revision because the commit was only local (`à frente 1`).
+9. **A Flux upgrade doesn't need a bootstrap.** `flux install --export` + push, with no token and no deploy key change.
+10. **Name the Service and check `enableServiceLinks`.** A Service called `n8n` injects `N8N_PORT=tcp://…`, which n8n reads as its own config.
 
 ## Follow-ups
 
-- [ ] Phase A: delete the `flux-system` secret, bootstrap 2.10 with the image controllers and `--read-write-key`, push the updated `bootstrap-flux.sh`.
-- [ ] Decide n8n exposure, private-image semver tags and the dump CronJob (see [Open decisions](#open-decisions)).
-- [ ] Phases B to E.
+- [x] Phase A: Flux 2.10.2 with the image controllers (`21fbc80`, `9756f99`).
+- [x] Phase B: n8n installed (`66b33ee`). Its own follow-ups are in the [n8n runbook](./n8n-kubernetes-init-cnpg-metallb-lan.md#follow-ups).
+- [ ] `bootstrap/kubernetes/bootstrap-flux.sh`: add `--components-extra=image-reflector-controller,image-automation-controller` (kubernetes agent).
+- [ ] Record `flux get kustomizations` and `flux get helmreleases -A` after the upgrade (all `Ready True`).
+- [ ] Router DHCP: exclude `.189–.196`.
+- [ ] Decide private-image semver tags and dumps for Grafana and the MariaDBs (see [Open decisions](#open-decisions)).
+- [ ] Phases C to E.
 - [ ] Talos/Kubernetes upgrade track before 2027-02-28.
 - [ ] Take a Grafana dump before the first Grafana upgrade.
 - [ ] Forgejo settings kept as they were, to review: `REVERSE_PROXY_TRUSTED_PROXIES = *`, `ENABLE_OPENID_SIGNUP = true` with registration disabled, update checker on with `OFFLINE_MODE`, `ROOT_URL` on the IP despite the `forgejo.home.arpa` Ingress. Optional: Forgejo secrets to SOPS.
 
 ## Sources
 
-- Kubernetes agent: `tasks/2026-12-21-n8n-roadmap.md`, resumo `2026-12-29-padronizacao-imagens-grafana-forgejo.md` (kept outside this repo), session of 2026-12-21 → 12-29.
+- Kubernetes agent: `tasks/2026-12-21-n8n-roadmap.md`, resumo `2026-12-29-padronizacao-imagens-grafana-forgejo.md` (kept outside this repo), session of 2026-12-21 → 12-31, inbox message of 2026-12-29 22:19 UTC (n8n install).
+- gitops on GitHub, read 2026-12-31: commits `21fbc80`, `9756f99`, `66b33ee`; `gotk-components.yaml` header `Flux Version: v2.10.2`; `bootstrap-flux.sh` unchanged.
 - n8n agent: `docs/07-gitops-flux-n8n.md` (design, option 5b), `docs/08-analise-repo-gitops.md` (repo analysis at `51b3827`).
 - Flux: [image update guide](https://fluxcd.io/flux/guides/image-update/), [ImageUpdateAutomation](https://fluxcd.io/flux/components/image/imageupdateautomations/), [Providers](https://fluxcd.io/flux/components/notification/providers/), [Alerts](https://fluxcd.io/flux/components/notification/alerts/), [Receivers](https://fluxcd.io/flux/components/notification/receivers/), [v2.10.0 release](https://github.com/fluxcd/flux2/releases/tag/v2.10.0), [upgrade procedure #5572](https://github.com/fluxcd/flux2/discussions/5572).
 - Talos: [support matrix v1.14](https://docs.siderolabs.com/talos/v1.14/getting-started/support-matrix).

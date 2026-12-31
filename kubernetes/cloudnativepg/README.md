@@ -2,7 +2,7 @@
 
 PostgreSQL operator for the Kubernetes cluster. Manages PostgreSQL as a native Kubernetes resource — pods, PVCs, services, and replication are all handled automatically by the operator.
 
-Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo under `platform/grafana`.
+Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) repo under `platform/grafana` and, since 2026-12-29, `apps/n8n`. The operator itself was installed by hand and is not in Git.
 
 ## Stack
 
@@ -14,6 +14,7 @@ Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) r
 | Cluster | `pg-grafana-longhorn` (namespace `grafana-longhorn-db`) |
 | Instances | 2 (primary + replica) |
 | Storage | Longhorn `longhorn-2` StorageClass (20Gi per instance) |
+| Cluster (n8n) | `pg-n8n` (namespace `n8n`): 2 instances, Postgres 17, 5Gi `longhorn-2` per instance, Longhorn backup labels through `inheritedMetadata`, daily `pg_dump` CronJob `n8n-pg-dump`. See the [n8n runbook](../../runbooks/n8n-kubernetes-init-cnpg-metallb-lan.md) |
 
 ## Why
 
