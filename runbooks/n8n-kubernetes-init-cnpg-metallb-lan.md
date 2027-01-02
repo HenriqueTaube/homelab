@@ -23,7 +23,7 @@ It runs LAN-only on plain HTTP at `http://192.168.1.189:5678`. From outside the 
 | Dumps | CronJob `n8n-pg-dump`, daily 03:30 America/Sao_Paulo, keeps the last 7 in PVC `n8n-pg-dump` (2Gi `longhorn-2`) |
 | Backup | Longhorn group `default` on all three volume sets: `n8n-data`, `n8n-pg-dump` and the CNPG PVCs (through `inheritedMetadata`) |
 | Secrets (SOPS) | `secret.yaml` → `n8n-secret` (`N8N_ENCRYPTION_KEY`), `db-secret.yaml` → `n8n-db-secret` (`kubernetes.io/basic-auth`, user `n8n`) |
-| Nodes | Either worker. `longhorn-2` keeps one replica on worker-prox and one on worker-rasp |
+| Nodes | Either worker. `longhorn-2` keeps one replica on worker-prox and one on worker-rasp. **Exception since 2026-12-31: the two `pg-n8n` instance volumes have 1 replica each**, set by hand in Longhorn ([runbook](./longhorn-worker-rasp-ssd-allocation-full-cnpg-volumes-1-replica.md)) |
 | CNPG operator | `cnpg-system/cnpg-controller-manager`, installed by hand 246 days before, outside Git |
 | Flux | v2.10.2, path `clusters/homelab/apps/kustomization.yaml` line `- ../../../apps/n8n/overlays/homelab` |
 
@@ -143,6 +143,7 @@ Write the exact commands here after the first restore drill.
 - **`enableServiceLinks: false` is required.** The Service is named `n8n`. With service links, Kubernetes injects `N8N_PORT=tcp://<ip>:5678` into the pod, and n8n reads `N8N_PORT` as its own setting. The overlay also sets `N8N_PORT=5678` explicitly.
 - **`N8N_SECURE_COOKIE=false`** is needed on plain HTTP. Without it the browser refuses the login cookie.
 - **Never change `N8N_ENCRYPTION_KEY`** after the first start.
+- **Don't shrink `storage.size` in `cluster.yaml`.** On 2026-12-31 5Gi → 3Gi (`7d0f04d`) was rejected and blocked Flux; reverted. PVCs only grow.
 - **`replica-soft-anti-affinity` must stay `false`.** With `true`, when one node is down Longhorn can put the second replica on the same node, and "2 replicas" ends up on one disk. It is a global Longhorn setting: changing it affects every volume.
 - **Router DHCP overlaps the MetalLB pool.** The router hands out `.2–.254`, which includes `.189–.196`. If a phone or laptop gets one of those IPs by DHCP, the service on it becomes intermittently unreachable. Fix on the router: shrink DHCP to `.2–.188` or reserve `.189–.196`. Not done yet.
 - **The dump image has no `$imagepolicy` markers**, on purpose. It follows the CNPG major by hand.
@@ -153,6 +154,7 @@ Write the exact commands here after the first restore drill.
 - [ ] Take and record the first manual dump.
 - [ ] Restore drill, and write the exact commands in [Restore](#restore-outline-not-tested).
 - [ ] Router DHCP: exclude `.189–.196`.
+- [ ] Check that the two `pg-n8n` instances have their single replica on different nodes (2026-12-31 change, [runbook](./longhorn-worker-rasp-ssd-allocation-full-cnpg-volumes-1-replica.md#verification)).
 - [ ] Phase C (kubernetes agent): `ImageRepository`/`ImagePolicy` for n8n, the `Provider` `generic-hmac` to `/webhook/flux-events`, `Alert`s, `Receiver`. See the [project runbook](./project-automated-updates-n8n-flux.md#phase-c--flux-image-automation-and-notifications-to-do).
 - [ ] Workflows (n8n agent): Flux event webhook with HMAC check, PR, policy per app, approval, merge, revert.
 

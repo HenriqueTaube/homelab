@@ -14,6 +14,7 @@ Manifests are managed in the [gitops](https://github.com/HenriqueTaube/gitops) r
 | Cluster | `pg-grafana-longhorn` (namespace `grafana-longhorn-db`) |
 | Instances | 2 (primary + replica) |
 | Storage | Longhorn `longhorn-2` StorageClass (20Gi per instance) |
+| Longhorn replicas | **1 per instance volume** since 2026-12-31 (set by hand in the Longhorn UI, for both clusters): Postgres replication already keeps 2 copies. New PVCs from `longhorn-2` still get 2. See the [runbook](../../runbooks/longhorn-worker-rasp-ssd-allocation-full-cnpg-volumes-1-replica.md) |
 | Cluster (n8n) | `pg-n8n` (namespace `n8n`): 2 instances, Postgres 17, 5Gi `longhorn-2` per instance, Longhorn backup labels through `inheritedMetadata`, daily `pg_dump` CronJob `n8n-pg-dump`. See the [n8n runbook](../../runbooks/n8n-kubernetes-init-cnpg-metallb-lan.md) |
 
 ## Why

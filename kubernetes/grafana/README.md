@@ -8,7 +8,7 @@ Grafana running in the Kubernetes cluster on Talos OS. Manifests are managed in 
 |-----------|---------|
 | Namespace | `grafana` |
 | Database | PostgreSQL via Longhorn (`pg-grafana-longhorn`) |
-| Storage | Longhorn (2 replicas), backup on NFS at `192.168.1.224` |
+| Storage | Longhorn `longhorn-2`, backup on NFS at `192.168.1.224`. The two CNPG instance volumes have 1 Longhorn replica each since 2026-12-31 (set by hand; [runbook](../../runbooks/longhorn-worker-rasp-ssd-allocation-full-cnpg-volumes-1-replica.md)) |
 
 ## Database
 

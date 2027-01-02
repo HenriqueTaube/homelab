@@ -28,8 +28,12 @@ The disks are mounted by Talos `UserVolumeConfig` (always at `/var/mnt/<name>`),
 | Class | Replicas | Used by |
 |-------|----------|---------|
 | `longhorn` | Longhorn default (created by the install, default class) | Forgejo, Forgejo DB, Loki, mempool DB, WireGuard |
-| `longhorn-2` | 2, one per node | Grafana's CloudNativePG cluster |
+| `longhorn-2` | 2, one per node | CloudNativePG clusters of Grafana and n8n, n8n data and dump PVCs. **The CNPG volumes were lowered to 1 replica by hand on 2026-12-31** (see below) |
 | `longhorn-bitcoin` | 1, `strict-local`, `diskSelector: bitcoin`, `Retain` (defined in gitops `apps/bitcoin-core`) | bitcoin-core (1300Gi) and electrs (150Gi), pinned to `worker-prox` |
+
+**CNPG volumes on 1 replica (outside Git).** CNPG already keeps one copy per instance, so 2 instances × 2 Longhorn replicas meant 4 copies of each database and one replica of every instance on the Pi. On 2026-12-31 the worker-rasp `ssd` was fully allocated (108 / 109.44 Gi) while only 62.95 Gi was used, and the n8n Postgres volume went degraded. The Grafana and n8n Postgres volumes were set to 1 replica in the Longhorn UI. New CNPG PVCs still get 2 replicas from `longhorn-2`. See [the runbook](../../runbooks/longhorn-worker-rasp-ssd-allocation-full-cnpg-volumes-1-replica.md).
+
+**Allocated vs used.** Volumes are thin. With `storage-over-provisioning-percentage=100`, a replica is scheduled only if the sum of the nominal sizes on the disk fits, even when the disk is half empty. The worker-rasp `ssd` is the tight one. **PVCs can't shrink**: a smaller size in Git is rejected and blocks the whole Flux Kustomization. Never delete a PVC to recreate it smaller: `reclaimPolicy: Delete` deletes the data.
 
 The chain and the electrs index are too big for the other disks and can be rebuilt from the network, so they keep one copy and no backup. See the [Bitcoin Core init runbook](../../runbooks/bitcoin-core-kubernetes-init-knots-vm-migration.md).
 

@@ -320,6 +320,7 @@ Not recorded in the sessions: the Grafana dump before `5bf8e10`, and a check in 
 - **n8n updating itself** can break the approval loop. Always manual.
 - **The `- flux-system` line.** Removing it from `clusters/homelab/kustomization.yaml` would make Flux prune its own controllers and CRDs, and every app with them.
 - **Cluster rebuild with the old `bootstrap-flux.sh`.** It has no `--components-extra`, so `flux bootstrap` would commit a `gotk-components.yaml` without the image controllers.
+- **worker-rasp SSD allocation is tight.** On 2026-12-31 the n8n Postgres volume went degraded because the Pi's `ssd` was fully allocated. The CNPG volumes were cut to 1 Longhorn replica by hand ([runbook](./longhorn-worker-rasp-ssd-allocation-full-cnpg-volumes-1-replica.md)). Any new 2-replica volume, n8n's included, can go degraded again.
 - **Router DHCP covers `.2–.254`**, including the MetalLB pool `.189–.196`. A device that gets one of those IPs by DHCP makes that service intermittently unreachable (n8n on `.189` too).
 - **Kubernetes 1.35 end of life on 2027-02-28** and Talos 1.12 out of support: the separate upgrade track has a deadline.
 
